@@ -11,6 +11,7 @@ format:
     number-sections: true
     include-in-header:
       text: |
+        \usepackage{xurl}
         \usepackage{times}
         \usepackage{template/acl2023}
 abstract: "Retrieval problem, two supervision strategies, principal finding."
@@ -19,13 +20,13 @@ editor: visual
 
 # Introduction
 
-SEC filings are the primary data source available for public companies. They are at their core legal documents with significant boilerplate legalese language and text carried across filings periods. This linguistic style and repetition creates a challenge for dense passage retrievers to identify relevant information in retrieval tasks. FinRank (Mansouri 2026) established a benchmark for this task using human generated questions and matched filings pairs. On the full FinRank benchmark, MPNet performed on par with lexical retrieval. At rank 20, it recovered 42.0% of supporting passages on average, compared with 41.9% for TF-IDF and 40.1% for BM25. Karpukhin et al. (2020) reported gains of 9–19 percentage points over BM25 in top-20 passage retrieval accuracy using different open-domain question answering datasets.
+SEC filings are the primary data source available for public companies. They are at their core legal documents with significant boilerplate legalese language and text carried across filings periods. This linguistic style and repetition creates a challenge for dense passage retrievers to identify relevant information in retrieval tasks. FinRank (Mansouri 2026) established a benchmark for this task using human generated questions and matched filings pairs. On the full FinRank benchmark, MPNet performed on par with lexical retrieval. For recall@20, it recovered 42.0% of supporting passages on average, compared with 41.9% for TF-IDF and 40.1% for BM25. Karpukhin et al. (2020) reported gains of 9–19 percentage points over BM25 in top-20 passage retrieval accuracy on various question-answer datasets, so we would expect the retriever to perform significantly better.
 
-Similar wording can appear in filings from different companies or reporting periods. I add the issuer, filing year, and form to each passage to give the retriever that context. This metadata-enriched system serves as the baseline for testing whether earnings-call supervision improves retrieval.
+FinRank annotates basic metadata points (issuer, year, filing type), which I append to each passage to give the retriever that context. This metadata-enriched system serves as the baseline for testing whether earnings-call supervision improves retrieval.
 
-Fine-tuning a retriever and reranker requires labeled examples pairing questions with supporting filing passages. Creating these examples requires human interpretation and review. Earnings-call transcripts provide a potential source of supervision because management discusses financial results and business developments also reported in the filings.
+Fine-tuning a retriever and reranker requires labeled examples pairing questions with supporting filing passages. Creating these examples requires human interpretation and review, which is a significant effort. Earnings-call transcripts provide a potential source of supervision because management discusses financial results and business developments also reported in the filings.
 
-**Research question.** Does fine-tuning an MPNet retriever and MiniLM reranker on original earnings-call remarks or synthetic questions paired with filing passages improve SEC passage retrieval over the same system with metadata enrichment alone?
+**Research question** Does fine-tuning an MPNet retriever and MiniLM reranker on original earnings-call remarks or synthetic questions paired with filing passages improve SEC passage retrieval over the same system with metadata enrichment alone?
 
 I used a small set of hand-labeled remarks to understand why similarity-based selection retained boilerplate and to guide which remarks entered the training-data pipeline.
 
@@ -104,17 +105,17 @@ filing_chunk_words <- 384L
 
 ## SEC Filings
 
-FinRank (Mansouri et al., 2026) evaluates whether a retriever can find the passages in SEC filings that support an answer to a financial question. The benchmark includes hard negatives from industry peers and different filing types, as well as passages with similar content. This reflects the problem described in the introduction: passages can use similar language while referring to different companies or reporting periods.
+FinRank (Mansouri et al., 2026) evaluates whether a retriever can find the passages in SEC filings that support an answer to a financial question. The benchmark includes hard negatives from industry peers and different filing types, as well as passages with similar content. This the core problem: passages use legalese language while referring to different companies or reporting periods.
 
 ## Earnings Call
 
-Huang et al. (2025) used the structure of earnings calls, including prepared remarks and analyst Q&A, to extract key sentences from 41,511 transcripts without human labels. Their method combined an information bottleneck with contrastive learning that used the structure of the call as a training signal. This motivated my use of prepared remarks as a source of training examples. I then needed to determine which remarks could guide a question that the corresponding filing could answer.
+Huang et al. (2025) used the structure of earnings calls, including prepared remarks and analyst Q&A, to extract key sentences from 41,511 transcripts without human labels. Their method combined an information bottleneck with contrastive learning that used the structure of the call as a training signal. This motivated my use of prepared remarks as a source of training examples. I then needed to determine which remarks were most aligned with the key passages of the related filings.
 
-Brown and Tucker (2011) measured how much a company’s MD&A changed from one year to the next. I adapted their comparison to prepared remarks by comparing sentences with language from the same company’s preceding call and from another company’s call. In my review, repeated wording sometimes conveyed a substantive update, such as a new quarterly value reported in familiar terms. I used hand-labeled examples to teach a model to distinguish these updates from boilerplate.
+Brown and Tucker (2011) measured how much a company’s MD&A changed from one year to the next. I adapted their comparison to prepared remarks by comparing sentences with language from the same company’s preceding call and from another company’s call. In my review, repeated wording could still convey a substantive update, such as a new quarterly value reported in familiar terms. Repetition alone does not signify boilerplate language for exclusion. I used hand-labeled examples to teach a model to distinguish these updates from boilerplate.
 
 ## Metadata retrieval
 
-Bin Yousuf et al. (2026) tested whether adding metadata to SEC filing passages before embedding them improved retrieval. They found that metadata prefixes improved retrieval and that company and year helped distinguish passages with similar wording. This motivated my use of issuer, filing year, and filing type in the passage text.
+Bin Yousuf et al. (2026) tested whether adding metadata to SEC filing passages before embedding them improved retrieval. They found that metadata prefixes improved retrieval and that company and year helped distinguish passages with similar wording. This method become the metadata-enriched baseline for comparison of a tuned retriever.
 
 FinRank also evaluates filtering with known source metadata: company, filing type, and year. In practice, a search system may need to infer that information from the question. Myung et al. (2025) developed HyST to extract structured filters from natural-language questions and evaluated it on product retrieval. I adapted that approach to SEC filings and compared query-derived filters with filters based on FinRank’s supplied metadata.
 
@@ -136,7 +137,7 @@ I parsed `r n_transcripts` earnings-call transcripts into prepared remarks and a
 
 ## Remark–filing pairs
 
-Huang et al. (2025) used an information bottleneck and the structure of earnings calls to select informative remarks without human labels. I adapted this approach to ask whether a selector using transcript and filing embeddings could identify remarks with supporting evidence in the corresponding SEC filing. In the exploratory runs, boilerplate in a call sometimes matched boilerplate in the filing. These matches could score well while providing little useful evidence for a financial question. The [appendix](#sec-ect-skie) reports the selector training and manual review.
+I adapted approach of Huang et al. (2025) to use an information bottleneck to ask whether a selector using transcript and filing embeddings could identify key remarks with supporting evidence in the corresponding SEC filing. In the exploratory runs, boilerplate in a call sometimes matched boilerplate in the filing. These matches could score well while providing little useful evidence for a financial question. The [appendix](#sec-ect-skie) reports the selector training and manual review.
 
 ```{r}
 #| label: load-blinded-audit
@@ -169,7 +170,7 @@ audit_label_median <- function(label) {
 }
 ```
 
-Following Brown and Tucker (2011), I examined repeated language using TF-IDF cosine similarity and a blinded human audit of `r length(labels)` remarks. Of the `r sum(audit_counts[, 1:2])` substantive remarks, `r sum(audit_counts[, 2])` were labeled repeated substantive and `r sum(audit_counts[, 1])` novel substantive. Their median similarity to the same company’s preceding call was `r audit_label_median("repeated_substantive")` and `r audit_label_median("novel_substantive")`, respectively, compared with `r audit_label_median("boilerplate")` for boilerplate. Yet `r sum(audit_counts[1:2, 1:2])` substantive remarks also had at-or-above-median similarity to the preceding call. Both novel and repeated remarks could be useful, so similarity alone was not enough to exclude boilerplate. I used hand-labeled examples to help the model distinguish them. The [appendix](#sec-blinded-remark-audit) reports the audit procedure and results.
+Following Brown and Tucker (2011), I examined repeated language using TF-IDF cosine similarity and a blinded human audit of `r length(labels)` remarks. I labeled `r sum(audit_counts[, 1:2])` substantive, including `r sum(audit_counts[, 2])` repeated substantive remarks. Of those `r sum(audit_counts[, 1:2])` substantive remarks, `r sum(audit_counts[1:2, 1:2])` had similarity scores at or above `r sprintf("%.3f", median(scores$same_company_similarity))`, the median across all `r format(nrow(scores), big.mark = ",", trim = TRUE)` remarks scored before sampling the audit. Each score measured a remark’s highest TF-IDF cosine similarity to a sentence in the same company’s preceding call. Repeated language could still carry useful information, so the audit did not establish a reliable similarity threshold for excluding boilerplate. I used hand-labeled examples to guide remark selection. The [appendix](#sec-blinded-remark-audit) reports the audit procedure and results.
 
 ```{r}
 #| label: load-usefulness-audit
@@ -322,78 +323,25 @@ cat("\\hline\n\\end{tabular}\n",
 
 # References
 
-Alberti, C., Andor, D., Pitler, E., Devlin, J., & Collins, M. (2019). Synthetic QA corpora generation with roundtrip consistency. In Proceedings of the 57th Annual Meeting of the Association for Computational Linguistics (pp. 6168–6173). Association for Computational Linguistics. https://doi.org/10.18653/v1/P19-1620
-
-Asai, A., He, J., Shao, R., Shi, W., Singh, A., Chang, J. C., Lo, K., Soldaini, L., Feldman, S., D’Arcy, M., Wadden, D., Latzke, M., Sparks, J., Hwang, J. D., Kishore, V., Tian, M., Ji, P., Liu, S., Tong, H., … Hajishirzi, H. (2026). Synthesizing scientific literature with retrieval-augmented language models. Nature, 650, 857–863. https://doi.org/10.1038/s41586-025-10072-4
-
-BehnamGhader, P., Adlakha, V., Mosbach, M., Bahdanau, D., Chapados, N., & Reddy, S. (2024). LLM2Vec: Large language models are secretly powerful text encoders. In Proceedings of the First Conference on Language Modeling. https://arxiv.org/abs/2404.05961v2
-
 Bin Yousuf, R., Xu, S., Sharma, M., Neeser, A., Latimer, C., & Ramakrishnan, N. (2026). Utilizing metadata for better retrieval-augmented generation. arXiv. https://arxiv.org/abs/2601.11863v1
 
 Brown, S. V., & Tucker, J. W. (2011). Large-sample evidence on firms’ year-over-year MD&A modifications. Journal of Accounting Research, 49(2), 309–346. https://doi.org/10.1111/j.1475-679X.2010.00396.x
 
-Chandradevan, R., Dhole, K. D., & Agichtein, E. (2024). DUQGen: Effective unsupervised domain adaptation of neural rankers by diversifying synthetic query generation. arXiv. https://arxiv.org/abs/2404.02489v1
-
-Chen, Q., Zhuo, Z., & Wang, W. (2019). BERT for joint intent classification and slot filling. arXiv. https://arxiv.org/abs/1902.10909v1
-
-Chen, S., Jiménez Gutiérrez, B., & Su, Y. (2025). Attention in large language models yields efficient zero-shot re-rankers. In The Thirteenth International Conference on Learning Representations. https://arxiv.org/abs/2410.02642v2
-
 Dai, Z., Zhao, V. Y., Ma, J., Luan, Y., Ni, J., Lu, J., Bakalov, A., Guu, K., Hall, K. B., & Chang, M.-W. (2022). Promptagator: Few-shot dense retrieval from 8 examples. arXiv. https://arxiv.org/abs/2209.11755v1
-
-Dekel, S., Tennenholtz, M., & Kurland, O. (2026). Addressing corpus knowledge poisoning attacks on RAG using sparse attention. arXiv. https://arxiv.org/abs/2602.04711v3
-
-de Souza P. Moreira, G., Ak, R., Schifferer, B., Xu, M., Osmulski, R., & Oldridge, E. (2024). Enhancing Q&A text retrieval with ranking models: Benchmarking, fine-tuning and deploying rerankers for RAG. arXiv. https://arxiv.org/abs/2409.07691v1
-
-de Souza P. Moreira, G., Osmulski, R., Xu, M., Ak, R., Schifferer, B., & Oldridge, E. (2024). NV-Retriever: Improving text embedding models with effective hard-negative mining. arXiv. https://arxiv.org/abs/2407.15831v1
-
-Hu, E., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., & Chen, W. (2021). LoRA: Low-rank adaptation of large language models. arXiv. https://arxiv.org/abs/2106.09685v2
-
-Huang, Y., Lei, Y., Tai, W., Cheng, Z., Zhong, T., & Zhang, K. (2024). Explainable earnings call representation learning (student abstract). Proceedings of the AAAI Conference on Artificial Intelligence, 38(21), 23518–23519. https://doi.org/10.1609/aaai.v38i21.30454
 
 Huang, Y., Tai, W., Zhou, F., Gao, Q., & Zhong, T. (2025). Extracting key insights from earnings call transcript via information-theoretic contrastive learning. Information Processing & Management, 62(3), Article 103998. https://doi.org/10.1016/j.ipm.2024.103998
 
-Izacard, G., & Grave, E. (2021). Distilling knowledge from reader to retriever for question answering. In The Ninth International Conference on Learning Representations. https://arxiv.org/abs/2012.04584v2
-
 Karpukhin, V., Oğuz, B., Min, S., Lewis, P., Wu, L., Edunov, S., Chen, D., & Yih, W.-t. (2020). Dense passage retrieval for open-domain question answering. In Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP) (pp. 6769–6781). Association for Computational Linguistics. https://doi.org/10.18653/v1/2020.emnlp-main.550
-
-Lee, J., Lee, Y., Kim, J., Kosiorek, A. R., Choi, S., & Teh, Y. W. (2019). Set Transformer: A framework for attention-based permutation-invariant neural networks. In Proceedings of the 36th International Conference on Machine Learning (Vol. 97, pp. 3744–3753). PMLR. https://proceedings.mlr.press/v97/lee19d.html
-
-Lu, Y., Hu, Y., Foroosh, H., Jin, W., & Liu, F. (2025). STRUX: An LLM for decision-making with structured explanations. In Proceedings of the 2025 Conference of the Nations of the Americas Chapter of the Association for Computational Linguistics: Human Language Technologies (Volume 2: Short Papers) (pp. 131–141). Association for Computational Linguistics. https://doi.org/10.18653/v1/2025.naacl-short.11
-
-Ma, X., Wang, L., Yang, N., Wei, F., & Lin, J. (2023). Fine-tuning LLaMA for multi-stage text retrieval. arXiv. https://arxiv.org/abs/2310.08319v1
 
 Mansouri, S., Saad, D., Wahrenburg, M., Weissel, M., & Woebbeking, F. (2026). FinRank: An evidence-grounded benchmark for financial question answering and retrieval over SEC filings. arXiv. https://arxiv.org/abs/2608.07400v1
 
 Myung, J., Park, J., & Han, J. (2025). HyST: LLM-powered hybrid retrieval over semi-structured tabular data. arXiv. https://arxiv.org/abs/2508.18048v1
 
-Qu, C., Yang, L., Chen, C., Croft, W. B., Krishna, K., & Iyyer, M. (2021). Weakly-supervised open-retrieval conversational question answering. arXiv. https://arxiv.org/abs/2103.02537v1
-
-Sciavolino, C., Zhong, Z., Lee, J., & Chen, D. (2021). Simple entity-centric questions challenge dense retrievers. In Proceedings of the 2021 Conference on Empirical Methods in Natural Language Processing (pp. 6138–6148). Association for Computational Linguistics. https://doi.org/10.18653/v1/2021.emnlp-main.496
-
 van den Oord, A., Li, Y., & Vinyals, O. (2019). Representation learning with contrastive predictive coding (Version 2). arXiv. https://arxiv.org/abs/1807.03748v2
 
-Wang, K., Reimers, N., & Gurevych, I. (2024). DAPR: A benchmark on document-aware passage retrieval. In Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) (pp. 4313–4330). Association for Computational Linguistics. https://doi.org/10.18653/v1/2024.acl-long.236
-
-Yu, D., Han, S., & Park, W. (2026). Is position bias in dense retrievers built in—or learned from data? arXiv. https://arxiv.org/abs/2605.26578v1
-
-Zhan, J., Mao, J., Liu, Y., Guo, J., Zhang, M., & Ma, S. (2021). Optimizing dense retrieval model training with hard negatives. arXiv. https://arxiv.org/abs/2104.08051v1
-
-Zhang, B., Suganthan, P., Liu, G., Philippov, I., Dua, S., Hora, B., Black, K., Martins, G., Sanseviero, O., Pathak, S., Hardin, C., Visin, F., Zhang, J., Kenealy, K., Yin, Q., Song, X., Lacombe, O., Joulin, A., Warkentin, T., & Roberts, A. (2025). T5Gemma 2: Seeing, reading, and understanding longer. arXiv. https://arxiv.org/abs/2512.14856v2
-
-Zhao, Y., Long, Y., Jiang, Y., Wang, C., Chen, W., Liu, H., Zhang, Y., Tang, X., Zhao, C., & Cohan, A. (2024). FinDVer: Explainable claim verification over long and hybrid-content financial documents. In Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing (pp. 14739–14752). Association for Computational Linguistics. https://doi.org/10.18653/v1/2024.emnlp-main.818
-
-Zhu, F., Lei, W., Huang, Y., Wang, C., Zhang, S., Lv, J., Feng, F., & Chua, T.-S. (2021). TAT-QA: A question answering benchmark on a hybrid of tabular and textual content in finance. In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers) (pp. 3277–3287). Association for Computational Linguistics. https://doi.org/10.18653/v1/2021.acl-long.254
-
-Tran, Kurry (huggingface: [@kurry]). (2025). S&P 500 earnings call transcripts \[Data set\]. Hugging Face. https://huggingface.co/datasets/kurry/sp500_earnings_transcripts
+Tran, Kurry (huggingface: [@kurry]). (2025). S&P 500 earnings call transcripts \[Data set\]. Hugging Face. <https://huggingface.co/datasets/kurry/sp500_earnings_transcripts>
 
 # Appendix
-
-- Baseline reproduction and oracle filter fields.
-- Blinded labeling audit, classifier evaluation, and training-source counts.
-- Worked remark–filing match, generation prompts, and reviewed examples.
-- Training ablations and subgroup results.
-- Fine-tuning control using FinRank-labeled examples.
-- Data sources, code entry points, and saved experiment outputs.
 
 ## ECT-SKIE-inspired remark selection {#sec-ect-skie}
 
@@ -405,7 +353,7 @@ Tran, Kurry (huggingface: [@kurry]). (2025). S&P 500 earnings call transcripts \
 
 **Hand labeling** During exploration, I saw boilerplate in a call align with boilerplate in its filing. I then examined repetition in a separate blinded audit. I report the audit counts by similarity to the same company’s preceding call, where the median similarity was higher. I looked for a similarity threshold to exclude boilerplate, but repeated language also appeared in substantive remarks. The audit did not establish a reliable cutoff, so I used labeled examples to guide remark selection. See Table\~\ref{tab:blinded-remark-audit}.
 
-#### Blinded audit of repeated language {#sec-blinded-remark-audit}
+## Blinded audit of repeated language {#sec-blinded-remark-audit}
 
 For each target sentence, I computed two TF-IDF cosine similarity scores. The first was the highest score against sentences from the same company’s preceding call. The second was the highest score against sentences from another company’s call in the same fiscal quarter. Across the 1,138 target sentences, the medians were 0.3177 for same company and 0.1451 for different company. High means at or above the median for that comparison. For example, High / Low means high similarity to the same company’s preceding call and low similarity to the other company’s call.
 
@@ -440,7 +388,7 @@ cat(
 )
 ```
 
-### Usefulness audit {#sec-usefulness-audit}
+## Usefulness audit {#sec-usefulness-audit}
 
 I pooled the substantive remarks from the blinded repetition audit and two reviews of Qwen–JEV disagreements. After keeping the latest human label per remark, I reviewed `r usefulness_total` distinct remarks for usefulness. I marked `r usefulness_yes` useful and `r usefulness_no` not useful.
 
