@@ -70,10 +70,19 @@ def collect(out,plan):
     atomic_json(out/"status.json",status);return status
 
 
-def prepare(out,target=500,count=2000,seed=42):
+def prepare(out,target=500,count=2000,seed=42,additional_seeds=()):
     if (out/"pilot_plan.json").exists():return json.loads((out/"pilot_plan.json").read_text())
     seedrun=ROOT/"data/experiments/finrank_synthesis/nemotron-original-100-v1";original=json.loads((seedrun/"plan.json").read_text())
     used={c["values"]["remark_text"] for c in original["cases"]}
+    for directory in additional_seeds:
+        prior = json.loads((directory / "plan.json").read_text())
+        for case in prior["cases"]:
+            used.update(case.get("remarks", []))
+            used.add(case["values"]["remark_text"])
+        inputs = directory / "inputs/run_plan.json"
+        if inputs.exists():
+            used.update(pair["values"]["remark_text"] for pair in json.loads(inputs.read_text())["pairs"])
+
     with sqlite3.connect((ROOT/"data/qwen_corpus_labels.sqlite").as_uri()+"?mode=ro",uri=True) as db:
         db.row_factory=sqlite3.Row;db.execute("ATTACH DATABASE ? AS corpus",((ROOT/"data/corpus.sqlite").as_uri()+"?mode=ro",))
         rows=[dict(r) for r in db.execute("""SELECT r.remark_chunk_id AS remark_id,r.remark_text,r.remark_hash,r.ticker,r.call_id,f.accession_number,f.form,f.fiscal_year,f.fiscal_period,c.name FROM remark_label r JOIN corpus.earnings_call e ON e.call_id=r.call_id JOIN corpus.filing f ON f.company_quarter_id=e.company_quarter_id JOIN corpus.company c ON c.cik=f.cik WHERE r.run_id='qwen-corpus-v1' AND r.status='completed' AND r.label='yes' AND f.parse_complete=1 ORDER BY r.remark_chunk_id""")]
@@ -86,6 +95,7 @@ def prepare(out,target=500,count=2000,seed=42):
     out.mkdir(parents=True,exist_ok=True)
     prompts=original["prompts"]
     plan=dict(version="finrank-pilot500-v1",target=target,candidate_count=len(selected),seed=seed,batch_size=100,candidates=selected,seed_runs=[str(seedrun)],prompts=prompts,baseline=str(ROOT/"data/experiments/finrank_quantitative_baseline"),protocol="Original Nemotron6bit summary/question, MPNet top50/MS MARCO top5, summary-claim JEV; no new context or final-question gate",label_run="qwen-corpus-v1",blocked_tickers=sorted(FINRANK_TICKERS))
+    plan["seed_runs"].extend(str(p.relative_to(ROOT)) for p in additional_seeds)
     atomic_json(out/"pilot_plan.json",plan);return plan
 
 

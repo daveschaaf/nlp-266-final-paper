@@ -20,3 +20,5 @@ Questions,Condition,Recall@1,Recall@5,Recall@10,Recall@20,MRR,nDCG@10,Source rel
 376,Enrichment + synthetic question training,6.78,23.96,30.75,34.76,21.46,20.54,experiments/finrank_training/remark561-metadata-lr2e7-v1/evaluation/results.json,models.question_training_500.gold_passage_metrics
 376,Enrichment + LoRA (direct remarks),7.18,22.07,28.12,31.94,20.53,19.27,experiments/finrank_training/remarks-lora-v1/evaluation/lr-2e-05/results.json,trained_both.gold_passage_metrics
 376,Enrichment + LoRA (synthetic questions),7.51,24.93,32.11,35.53,22.32,21.59,experiments/finrank_training/synthetic-lora-v1/evaluation/lr-2e-05/results.json,trained_both.gold_passage_metrics
+1185,MPNet + MiniLM + query filter,11.23,32.95,43.50,51.68,31.70,29.97,experiments/finrank_hyst_full/results.json,filtered.raw.metrics
+1185,MPNet + MiniLM + enrichment + query filter,13.85,38.31,48.20,55.44,35.63,34.25,experiments/finrank_hyst_full/results.json,filtered.enriched.metrics

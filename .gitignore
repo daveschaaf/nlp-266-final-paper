@@ -1,0 +1,27 @@
+# OS and Python environment
+.DS_Store
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Local experiment state and model checkpoints
+/data/experiments/**/*.lock
+/data/experiments/**/last.pt
+/data/experiments/**/last.tmp
+/data/experiments/**/best/
+/data/experiments/**/best.tmp/
+/data/experiments/**/best.old/
+/data/experiments/**/dense_rankings.npy
+/data/experiments/**/rankings.npy
+/data/experiments/**/corpus_embeddings.npy
+/data/experiments/**/trained_both_scores.jsonl
+/data/corpus.sqlite
+/data/qwen_corpus_labels.sqlite
+
+# Quarto and LaTeX intermediates
+.quarto/
+/paper/paper_files/
+/paper/paper.aux
+/paper/paper.log
+/paper/paper.tex

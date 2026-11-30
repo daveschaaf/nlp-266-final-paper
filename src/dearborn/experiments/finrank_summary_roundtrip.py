@@ -146,11 +146,16 @@ def generate_stage(out,plan):
         cases=[c for c in cases if c["id"] not in skipped]
         if skipped:print(f"Skipping {len(skipped)} saved malformed generation records; retaining errors for review.",flush=True)
     if not cases:return
-    from .finrank_ragas_qwen import StructuredQwen
-    import mlx.core as mx
-    from .jev_matching_diagnostic import snapshot
-    print(f"Loading {plan['generator']} for {len(cases)} passage-summary/question tasks",flush=True)
-    generate=StructuredQwen(plan["generation_tokens"],model_name=plan["generator"])
+    if plan.get("cuda_models"):
+        from .finrank_cuda_models import generator, cuda_memory
+        generate = generator(plan)
+        reset, memory, clear = cuda_memory()
+    else:
+        from .finrank_ragas_qwen import StructuredQwen
+        import mlx.core as mx
+        from .jev_matching_diagnostic import snapshot
+        generate = StructuredQwen(plan["generation_tokens"], model_name=plan["generator"])
+        reset, memory, clear = mx.reset_peak_memory, lambda: snapshot(mx), mx.clear_cache
     for c in cases:
         for stage,schema,validator,filename in [("summary",EvidenceSummary,validate_summary,"summaries.jsonl"),("question",GeneratedQuestion,validate_question,"questions.jsonl")]:
             if stage=="summary" and c["id"] in summaries:continue
@@ -161,17 +166,17 @@ def generate_stage(out,plan):
             else:
                 data=summary_input(c,plan)
             prompt=plan["prompts"][stage]+"\nCURRENT INPUT:\n"+json.dumps(data,ensure_ascii=False)
-            row=dict(id=c["id"],prompt=prompt);start=time.perf_counter();mx.reset_peak_memory()
+            row=dict(id=c["id"],prompt=prompt);start=time.perf_counter();reset()
             try:
                 raw=generate(prompt,schema);row["raw_response"]=raw;result=validator(raw)
                 row.update(status="completed",output=result.model_dump())
             except Exception as error:row.update(status="failed",error=f"{type(error).__name__}: {error}")
-            row.update(seconds=time.perf_counter()-start,memory=snapshot(mx))
+            row.update(seconds=time.perf_counter()-start,memory=memory())
             with (out/filename).open("a") as handle:append(handle,row)
             if row["status"]=="completed":(summaries if stage=="summary" else questions)[c["id"]]=row
             print(f"{c['id'][:12]} {stage}: {row.get('output',{}).get('status',row['status'])}",flush=True)
             if row["status"]=="failed":print(row["error"],flush=True)
-            gc.collect();mx.clear_cache()
+            gc.collect();clear()
 
 
 def retrieval_stage(out,plan):
@@ -189,25 +194,31 @@ def jev_stage(out,plan):
             key=f"{c['id']}:{i}"
             if key not in completed:tasks.append((c,i,s,key))
     if not tasks:return
-    import mlx.core as mx
-    import jev27b_mlx
-    from .jev_matching_diagnostic import snapshot
-    print(f"Loading JEV for {len(tasks)} summary statements from retrieval/rerank survivors",flush=True)
-    model=jev27b_mlx.load(plan["snapshot"])
-    question=model.question("choice",plan["prompts"]["jev"],["pass","fail"])
+    if plan.get("cuda_models"):
+        from .finrank_cuda_models import verifier, cuda_memory
+        decide = verifier(plan)
+        reset, memory, clear = cuda_memory()
+    else:
+        import mlx.core as mx
+        import jev27b_mlx
+        from .jev_matching_diagnostic import snapshot
+        model = jev27b_mlx.load(plan["snapshot"])
+        question = model.question("choice", plan["prompts"]["jev"], ["pass", "fail"])
+        decide = lambda state: model.decide(state, question)
+        reset, memory, clear = mx.reset_peak_memory, lambda: snapshot(mx), mx.clear_cache
     with (out/"verification.jsonl").open("a") as handle:
         for c,i,s,key in tasks:
-            row=dict(id=c["id"],key=key,statement_index=i,statement=s["text"]);start=time.perf_counter();mx.reset_peak_memory()
+            row=dict(id=c["id"],key=key,statement_index=i,statement=s["text"]);start=time.perf_counter();reset()
             try:
                 # Summary claims are tested individually; no other statements or generated answer.
                 state=dict(company=c["values"]["company_name"],filing_period=c["values"]["filing_period"],passage=c["values"]["passage_text"],statement=s["text"])
-                result=model.decide(json.dumps(state,ensure_ascii=False),question)
+                result=decide(json.dumps(state,ensure_ascii=False))
                 if result["choice"] not in {"pass","fail"}:raise ValueError("Invalid JEV verdict")
                 row.update(status="completed",result=result)
             except Exception as error:row.update(status="failed",error=f"{type(error).__name__}: {error}")
-            row.update(seconds=time.perf_counter()-start,memory=snapshot(mx));append(handle,row)
+            row.update(seconds=time.perf_counter()-start,memory=memory());append(handle,row)
             print(f"{key} JEV: {row.get('result',{}).get('choice','failed')}",flush=True)
-            gc.collect();mx.clear_cache()
+            gc.collect();clear()
 
 
 def case_status(c,summaries,questions,retrieval,verification):

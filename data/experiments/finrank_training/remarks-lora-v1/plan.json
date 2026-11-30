@@ -1,0 +1,100 @@
+{
+  "request": {
+    "version": "original-remark-training-v1",
+    "source": "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1",
+    "database": "/Users/davidschaaf/MIDS/NLP266/dearborn/data/corpus.sqlite",
+    "seed": 42,
+    "rates": [
+      2e-06
+    ],
+    "epochs": 3,
+    "evaluate_every_steps": 25,
+    "temperature": 0.05,
+    "retriever_batch_size": 2,
+    "reranker_batch_size": 8,
+    "reranker_max_length": 512,
+    "query_mode": "Original remark text, no synthesis or query prefix",
+    "metadata": true,
+    "selection": "Highest validation MRR per component, including step 0; earliest tie. Fixed 2e-6 from prior validation experiment.",
+    "validation": "All held-out issuers parsed passages; fixed original MPNet top20 for reranker; any known positive credited for a remark.",
+    "negative_rules": "Same four categories as the previous ablation; exclude all known positive texts for the same issuer/remark; skip unavailable categories.",
+    "period_guard": "Same nonnull company-quarter ID, issuer CIK, and fiscal year/quarter required. Q4 maps to the fiscal-year 10-K.",
+    "labels": "Recovered accepted-source pairs; no new assertion of complete original-remark factual support.",
+    "baseline": "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_quantitative_baseline",
+    "enriched_reference": "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_metadata_enrichment/v1"
+  },
+  "counts": {
+    "pairs": 561,
+    "unique_remarks": 556,
+    "unique_passages": 516,
+    "issuers": 103,
+    "split_counts": {
+      "train": 533,
+      "validation": 28
+    },
+    "validation_passages": 2269,
+    "total_negatives": 1598,
+    "negative_counts": {
+      "selected": {
+        "train:different_section": 517,
+        "train:different_period": 407,
+        "train:random": 533,
+        "train:different_issuer": 63,
+        "validation:different_section": 28,
+        "validation:different_period": 22,
+        "validation:random": 28
+      },
+      "unavailable": {
+        "train:different_issuer": 470,
+        "train:different_period": 126,
+        "validation:different_issuer": 28,
+        "train:different_section": 16,
+        "validation:different_period": 6
+      },
+      "different_issuer_period_preference": {
+        "train:matched": 59,
+        "train:fallback": 4
+      },
+      "unknown_industry_positives": 480
+    },
+    "verified_exact_period_links": 561
+  },
+  "files": {
+    "records.jsonl.gz": "2d4f9db8c796f5e79cc5c0dd618041a44775ab120eeca1a2d962e1d44db50ea9",
+    "validation_pool.jsonl.gz": "0cce3bf9074fdf7ea95aa9465fb43ee17a4cce292db0a9bc9329d883239b54d2",
+    "validation.json": "bb6647c7f2158a3977fbb8f2fe0b99c8727cca802e96cbf3852f8275bd6f9832"
+  },
+  "source_hashes": {
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/accepted.jsonl": "dcafde051154f96dc09798a3fa1f02826393c71fd6991f1641dc35f9e2a8938e",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_synthesis/nemotron-original-100-v1/plan.json": "971e3cb522dae2b5342bf246464324911a3d208ad2bd5a7095f1f3960922da05",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_synthesis/nemotron-original-100-v1/summary.json": "4938e57b749ad8ca03f064a81f1768bbb18d186be35f9b70d748aa19b8306d4f",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-000/plan.json": "888a3a4fd90b0088eac65588ada0da516ea9f36e852e88b55c94b0985ac46f14",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-000/summary.json": "1bed404ec7168c79ba2d8ea4d4e35fa380f40298f1f646f2b075cf13cef91b31",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-001/plan.json": "473ca8385b03ab5860d311c1df13362084dddf1789d75020883f9bb9ee51549b",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-001/summary.json": "06c376a670fc77bf468acf5a086edd345ac1d836b170c84c5c822eb2cc6aa7d0",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-002/plan.json": "b8b247571d5662e2f4769dc5e48cccdf4ed43fb4fc53e621df97f152cdf6d89c",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-002/summary.json": "f2f4485675b02c833c627acf6a63a8660308aee4702cdd336e822a13bce15413",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-003/plan.json": "4501c6310d3530441a5cabb2f14647cf2f8a44c324bbc61b305c110b474b930d",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-003/summary.json": "0c24d1c3767e5b4a2b109706d9d41907871045bedec6030a2d42b893209c0ae1",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-004/plan.json": "8315266b3c0bbbc4efd5526fa1e008e7dc0aedb57d778eb6f2fe5e83dc72f668",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-004/summary.json": "ced7921a4473cbf7be93a0d4ee4e6df3de473bf1303c1cb4f949190095b6e0ea",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-005/plan.json": "82a0e75cc175a8a90d0d79f376778ac8d687681a36d45dda69dc8e67cf839a6c",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-005/summary.json": "137baf54ab54ed3451316166e95c0e3a27c4dea5153a181630e1d95e56373b9d",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-006/plan.json": "4c7c78f9fb46fbfe11f6b7d1de86435b72337fe3d5a7120b45ae182345792f6f",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-006/summary.json": "cfa8b1c4658c1e17406a10e5dce9cb0987bf5c43cd56aaa1754bc2bbdd2af412",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-007/plan.json": "9d79f974f5b405f0d5b69daa9e27b9f468f1fbcc532743e7c053aeed044cdd87",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-007/summary.json": "8e4a24cfbad763408234ef1cb5ffd230f8befdab5aab0c26c125842e38bc351a",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-008/plan.json": "beeb2b89f2dc366d68876e27b31d6a30ff88a2c1b1b5ec175e0823e620be40ed",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-008/summary.json": "b56d697f9f597106eb3b021c5e21f749e17897dbf87a51e5df10040717893c81",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-009/plan.json": "0c164c335bd178350e1f30c7a2f557d34abbaf45d5983356f1898d9bfa7a6212",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-009/summary.json": "5212bd77e45c295f496c83550bcf0de0a4740cc5461e3741127eebe239632991",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-010/plan.json": "021d3d2e873934bced5de8b0767cd08925e41c303741cf2dc7e2c75ee3ccaf64",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-010/summary.json": "145d1d7cb07060e4e56f9d3045e9de1042ae267dedac959568f43fc1aced8b24",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-011/plan.json": "58f1e5385b228a64e3ed67aa38a052194776a3a0bd659398caea338d51489f26",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-011/summary.json": "2973856956abc2969ef54f267c34222ec93d63d5c64bb6585ab924717fde5799",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-012/plan.json": "c7b20b16204f528d5f999a2d206a5839fe94c7b28fc5b36f85dd0477703ade24",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-012/summary.json": "3bff59ee8560e7cca8f7c0946de8f3ce45ff3aa7c16f2539140bf26a04ea7371",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-013/plan.json": "8e41726eae06ee3adb3198cc554de39ae5557c64a3a1c999e603f42bed9a2da6",
+    "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1/batches/batch-013/summary.json": "638873f08e04d4cc3e9ebeeff04dd0efadc477563335f3c622d678eb919bad37"
+  }
+}

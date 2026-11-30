@@ -1,0 +1,9 @@
+{
+  "query_sha256": "10101d9b1b14bad378362d21a1682b258eb6cec5fdc5d4e806f928f93caafda0",
+  "filters_sha256": "636b6910ece9e9cb6908cde7f0b485f0d36c96212d17aa2370a78b51ae77745d",
+  "top_k": 20,
+  "baselines": {
+    "raw": "4d808c354228ab36d7a12578067a67df6c6f98decfc1a720ad45187666242c1d",
+    "enriched": "7b603dd44f1d660dd0e79a91818937375d088df838da5d115edda6768f59ce8d"
+  }
+}

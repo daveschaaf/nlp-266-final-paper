@@ -59,7 +59,7 @@ def run_stage(out,plan):
     if plan.get("retrieval_encoding")!=ENCODING:raise ValueError("Unwindowed frozen plan: use the new windowed evaluation directory")
     docs=load_corpus(out,plan);doc_by_id={d["id"]:d for d in docs}
     print(f"Loading MPNet; full coverage of {len(docs)} parent passages, max-window parent scoring.",flush=True)
-    encoder=SentenceTransformer(plan["mpnet"],local_files_only=True,device="cpu")
+    encoder=SentenceTransformer(plan["mpnet"],local_files_only=not plan.get("cuda_models"),device="cuda" if plan.get("cuda_models") else "cpu")
     tokenizer=encoder.tokenizer;max_tokens=encoder.max_seq_length
     budget=max_tokens-tokenizer.num_special_tokens_to_add(pair=False)
     windows=[]
@@ -103,7 +103,7 @@ def run_stage(out,plan):
         (out/"mpnet_cache_usage.json").write_text(json.dumps(dict(totals,cache=str(shared.path),existing_run_windows=start_index),indent=2))
     finally:
         shared.close()
-    scorer=CrossEncoder(plan["reranker"],max_length=plan["max_length"],local_files_only=True,device="cpu")
+    scorer=CrossEncoder(plan["reranker"],max_length=plan["max_length"],local_files_only=not plan.get("cuda_models"),device="cuda" if plan.get("cuda_models") else "cpu")
     with (out/"retrieval.jsonl").open("a") as handle:
         for c in cases:
             row=dict(id=c["id"],encoding=ENCODING);start=time.perf_counter()
