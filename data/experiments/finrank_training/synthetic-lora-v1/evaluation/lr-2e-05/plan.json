@@ -1,0 +1,21 @@
+{
+  "selected": {
+    "retriever": {
+      "step": 700,
+      "validation_mrr": 0.4340066001250212,
+      "checkpoint_sha256": "e42ab7a212948bca1ad0731ad9e1485be3826887828fd01e5f346c11fc5f4bbf"
+    },
+    "reranker": {
+      "step": 200,
+      "validation_mrr": 0.49786324786324787,
+      "checkpoint_sha256": "a8af2d4afb8c9241b66feb6919daf3deab99ab80402ae7c73096c04d8169a943"
+    }
+  },
+  "query_sha256": "288698b7bc0421d1200a9f8f9e20720145e848fca11b4a066bf08ffc5edcfda5",
+  "corpus_sha256": "f73bb8b84b863ffedf9132c934957697996f450bcc823d394e3ea648929b0717",
+  "baseline_sha256": "3676dfb0bafea3ce20b408679bdfb7e832c0861faa2b6d7ce07b222c30fcccae",
+  "query_count": 376,
+  "corpus_count": 5230,
+  "top_k": 20,
+  "learning_rate": 2e-05
+}

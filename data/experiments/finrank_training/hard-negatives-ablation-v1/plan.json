@@ -1,0 +1,62 @@
+{
+  "request": {
+    "version": "hard-negative-ablation-v1",
+    "source": "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_training/pilot500-v1",
+    "source_sha256": "28d2ef43aa8e73eb8cf20186340479b5b6df4a1e78eebe19238fd66085a8ce1f",
+    "database": "/Users/davidschaaf/MIDS/NLP266/dearborn/data/corpus.sqlite",
+    "seed": 42,
+    "rates": [
+      2e-06,
+      2e-07
+    ],
+    "epochs": 3,
+    "evaluate_every_steps": 25,
+    "temperature": 0.05,
+    "retriever_batch_size": 2,
+    "reranker_batch_size": 8,
+    "reranker_max_length": 512,
+    "selection": "Per-checkpoint validation MRR including step 0; earliest tie. Learning rate selected per component by mean best validation MRR across raw/enriched, ties prefer lower rate.",
+    "validation": "All parsed passages of existing held-out issuers, exact-text deduplicated; reranker fixed raw original MPNet top20, no injected gold.",
+    "negative_rules": "One per category; seeded random, same split; normalized-text dedup; same section across filings additionally requires same form; unknown industries skipped; prefer same fiscal year/period for different issuer.",
+    "labels": "Silver positives and assumed negatives; comparative and cross-section evidence may create false negatives.",
+    "baseline": "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_quantitative_baseline",
+    "enriched_reference": "/Users/davidschaaf/MIDS/NLP266/dearborn/data/experiments/finrank_metadata_enrichment/v1"
+  },
+  "counts": {
+    "pairs": 500,
+    "split_counts": {
+      "train": 474,
+      "validation": 26
+    },
+    "validation_passages": 2269,
+    "total_negatives": 1431,
+    "negative_counts": {
+      "selected": {
+        "train:different_section": 462,
+        "train:different_period": 365,
+        "train:random": 474,
+        "validation:different_section": 26,
+        "validation:different_period": 21,
+        "validation:random": 26,
+        "train:different_issuer": 57
+      },
+      "unavailable": {
+        "train:different_issuer": 417,
+        "train:different_period": 109,
+        "validation:different_issuer": 26,
+        "train:different_section": 12,
+        "validation:different_period": 5
+      },
+      "different_issuer_period_preference": {
+        "train:matched": 53,
+        "train:fallback": 4
+      },
+      "unknown_industry_positives": 428
+    }
+  },
+  "files": {
+    "records.jsonl.gz": "8c3705945d2be6f8d940a3a59dd2688e66d58e80deae2890b2cd241ac93ddc35",
+    "validation_pool.jsonl.gz": "fa645607e9f87e7fa16b7781a4e5395623bc08929712563b1f9c801047159756",
+    "validation.json": "9353a5206c098012c506c0242d835e15655df602464a90e8b685627989f0d19f"
+  }
+}

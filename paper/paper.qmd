@@ -1,6 +1,8 @@
 ---
-title: "NLP266 Final Report"
+title: "Earnings Call Supervision for SEC Filing Retrieval: A FinRank Study"
 author: "David Schaaf"
+date: "2026-12-07"
+date-format: "MMMM D, YYYY"
 format:
   pdf:
     documentclass: article
@@ -14,19 +16,28 @@ format:
         \usepackage{xurl}
         \usepackage{times}
         \usepackage{template/acl2023}
-abstract: "Retrieval problem, two supervision strategies, principal finding."
+        \usepackage{etoolbox}
+        \makeatletter
+        \addtolength{\titlebox}{0.3in}
+        \patchcmd{\@maketitle}{\vskip 0.3in plus 2fil minus 0.1in}{%
+          \par\vskip 3pt
+          {\normalsize UC Berkeley MIDS\par NLP 266\par \@date\par}%
+          \vskip 0.3in plus 2fil minus 0.1in}{}{}
+        \makeatother
+abstract: "SEC filings reuse similar language across issuers and reporting periods, making general retrievers perform on par with algorithmic methods. Earnings call offer a natrual language reference for the filings to identify the key passages. **Can earnings-call supervision improve passage retrieval over a metadata-enriched MPNet–MiniLM baseline?** The benchmark includes metadata, so we explore 2 methods of using metadata for a baseline - enrichment of embeddings and extracted query filters. I used a pipeline of LLMs to identify useful remarks that contained substantial information, match them to a passage of the filings, and then generate a synthetic question. These question-passage pairs were used to train MPNet/MiniLM with low rank adaptation.The metadata baseline and LoRA trained retriever/reranker were evaluated on  all 1,185 FinRank questions and the 376 quantitative questions. On the full set, enrichment raised Recall@10 from 35.11 to 44.16. Enrichment plus query filtering reached 48.20 and led on all six metrics. Synthetic LoRA scored 43.37, and remark LoRA scored 40.76. Neither LoRA condition consistently improved on enrichment alone."
 editor: visual
 ---
 
 # Introduction
 
-SEC filings are the primary data source available for public companies. They are at their core legal documents with significant boilerplate legalese language and text carried across filings periods. This linguistic style and repetition creates a challenge for dense passage retrievers to identify relevant information in retrieval tasks. FinRank (Mansouri 2026) established a benchmark for this task using human generated questions and matched filings pairs. On the full FinRank benchmark, MPNet performed on par with lexical retrieval. For recall@20, it recovered 42.0% of supporting passages on average, compared with 41.9% for TF-IDF and 40.1% for BM25. Karpukhin et al. (2020) reported gains of 9–19 percentage points over BM25 in top-20 passage retrieval accuracy on various question-answer datasets, so we would expect the retriever to perform significantly better.
+SEC filings are the primary data source available for public companies. They are at their core legal documents with significant boilerplate legalese language and text carried across filings periods. This linguistic style and repetition creates a challenge for dense passage retrievers to identify relevant information in retrieval tasks. FinRank (Mansouri et al., 2026) established a benchmark for this task using human generated questions and matched filings pairs. In FinRank’s published full-benchmark results, MPNet performed on par with lexical retrieval. For recall@20, it recovered 42.0% of supporting passages on average, compared with 41.9% for TF-IDF and 40.1% for BM25. Karpukhin et al. (2020) reported gains of 9–19 percentage points over BM25 in top-20 passage retrieval accuracy on various question-answer datasets, so we would expect the retriever to perform significantly better.
 
 FinRank annotates basic metadata points (issuer, year, filing type), which I append to each passage to give the retriever that context. This metadata-enriched system serves as the baseline for testing whether earnings-call supervision improves retrieval.
 
-Fine-tuning a retriever and reranker requires labeled examples pairing questions with supporting filing passages. Creating these examples requires human interpretation and review, which is a significant effort. Earnings-call transcripts provide a potential source of supervision because management discusses financial results and business developments also reported in the filings.
+Low rank adapter (LoRA; Hu et al., 2021) training a retriever and reranker requires labeled examples pairing questions with supporting filing passages. Creating these examples requires human interpretation and review, which is a significant effort. Earnings-call transcripts provide a potential source of supervision because management discusses financial results and business developments also reported in the filings.
 
-**Research question** Does fine-tuning an MPNet retriever and MiniLM reranker on original earnings-call remarks or synthetic questions paired with filing passages improve SEC passage retrieval over the same system with metadata enrichment alone?
+Does LoRA training on earnings-call remarks or on synthetic questions grounded in matched SEC filing passages improve retrieval over metadata enrichment alone?
+Does extracting metadata from the query improve retrieval, with or without passage enrichment?
 
 I used a small set of hand-labeled remarks to understand why similarity-based selection retained boilerplate and to guide which remarks entered the training-data pipeline.
 
@@ -115,9 +126,11 @@ Brown and Tucker (2011) measured how much a company’s MD&A changed from one ye
 
 ## Metadata retrieval
 
-Bin Yousuf et al. (2026) tested whether adding metadata to SEC filing passages before embedding them improved retrieval. They found that metadata prefixes improved retrieval and that company and year helped distinguish passages with similar wording. This method become the metadata-enriched baseline for comparison of a tuned retriever.
+FinRank also evaluates filtering with known source metadata: company, filing type, and year. In practice, a search system may need to infer that information from the question. In this study, I examine 2 methods of using filing metadata - enrichment of embeddings and extracted query filters. 
 
-FinRank also evaluates filtering with known source metadata: company, filing type, and year. In practice, a search system may need to infer that information from the question. Myung et al. (2025) developed HyST to extract structured filters from natural-language questions and evaluated it on product retrieval. I adapted that approach to SEC filings and compared query-derived filters with filters based on FinRank’s supplied metadata.
+Bin Yousuf et al. (2026) tested whether adding metadata to SEC filing passages before embedding them improved retrieval. They found that metadata prefixes improved retrieval and that company and year helped distinguish passages with similar wording. This method is the the metadata-enriched baseline for comparison of a tuned retriever.
+
+Myung et al. (2025) developed HyST to extract structured filters from natural-language questions and evaluated it on product retrieval. I adapted that approach to SEC filings and compared query-derived filters with filters based on FinRank’s supplied metadata. The [appendix case study](#sec-hyst-filter) describes extraction, period mapping, and retrieval. This is the query filter baseline. 
 
 ## Synthetic question training
 
@@ -127,13 +140,19 @@ Dai et al. (2022) introduced Promptagator, which uses a few labeled examples to 
 
 The FinRank data consists of 1,185 human-authored questions and 5,230 unique passages from SEC filings. Across questions, 1,580 passages are supporting evidence and 3,775 serve as hard negatives, with 125 passages appearing in both roles. FinRank labels 376 questions as quantitative and 809 as qualitative. FinRank provides a test and training split, but I chose to hold out FinRank data as a gold set to test against.
 
-The training data for this study comes from SEC filings and earnings-call transcripts ([@kurry], 2025) for S&P 500 companies . I matched calls to filings by issuer and fiscal period. After excluding FinRank issuers, the matched corpus contained `r n_matches` call–filing pairs from `r n_issuers` issuers. The source corpus included pharmaceuticals, oil and gas, and automotive issuers, among other industries.
+The training data for this study comes from SEC filings and earnings-call transcripts (Tran, 2025) for S&P 500 companies. I matched calls to filings by issuer and fiscal period. After excluding FinRank issuers, the matched corpus contained `r n_matches` call–filing pairs from `r n_issuers` issuers. The source corpus included pharmaceuticals, oil and gas, and automotive issuers, among other industries.
 
 I split selected filing sections into non-overlapping passages of up to `r filing_chunk_words` words. I retained Form 10-K and 10-Q Parts I and II consisting of Business, Risk Factors, Cybersecurity, Legal Proceedings, MD&A, Market Risk, Financial Statements, Controls and Procedures. In total, `r n_filings` parsed filings yielded `r n_passages` passages.
 
 I parsed `r n_transcripts` earnings-call transcripts into prepared remarks and analyst Q&A. The parser split `r n_prepared_segments` prepared-remark segments into `r n_remark_chunks` sentence-level chunks and retained `r n_qa_pairs` matched question–answer pairs.
 
 # Methods
+
+## Metadata enrichment and filtering
+
+Following Bin Yousuf et al. (2026), I prefixed each passage with its issuer, document year, and filing form before MPNet encoded it. MiniLM received the same prefixed text when reranking. For a passage with identical text in multiple filings, the prefix listed all observed source labels. The question and candidate pool stayed the same.
+
+For query filtering, I adapted HyST (Myung et al., 2025) to SEC filings. Nemotron extracted the issuer and any filing or fiscal-period information stated in the question. I mapped those fields to issuer, document year, and form restrictions. MPNet ranked the eligible passages, and MiniLM reranked the top 20. The [appendix](#sec-hyst-filter) shows how the passage prefix and query filter work for the same issuer.
 
 ## Remark–filing pairs
 
@@ -196,9 +215,9 @@ usefulness_example <- function(id, label) {
 }
 ```
 
-I reviewed `r usefulness_total` remarks previously labeled substantive and judged `r usefulness_yes` useful for generating a specific question that the matched SEC filing could plausibly answer. I gave Qwen3-8B examples of both decisions in a few-shot prompt. Qwen screened `r data_count("Remark usefulness", "Labeled chunks")` prepared-remark chunks and flagged `r data_count("Remark usefulness", "Useful")` as useful. Qwen’s screening favored precision over recall, retaining fewer non-useful remarks but missing some useful ones. The [usefulness audit](#sec-usefulness-audit) gives the decision rules and examples.
+I reviewed `r usefulness_total` remarks previously labeled substantive and judged `r usefulness_yes` useful for generating a specific question that the matched SEC filing could plausibly answer. I gave Qwen3-8B (MLX Community, n.d.-b) examples of both decisions in a few-shot prompt. Qwen screened `r data_count("Remark usefulness", "Labeled chunks")` prepared-remark chunks and flagged `r data_count("Remark usefulness", "Useful")` as useful. Qwen’s screening favored precision over recall, retaining fewer non-useful remarks but missing some useful ones. The [usefulness audit](#sec-usefulness-audit) gives the decision rules and examples.
 
-For each flagged remark selected for the training-data pipeline, I used BM25 to search the filing for the same company and fiscal period. The highest-ranked passage became the candidate evidence. Qwen screened for a promising topic, and BM25 proposed a passage. Generation and evidence checks followed, as described below.
+For each selected remark that Qwen flagged as useful, I used the remark text as a BM25 query against passages from the SEC filing for the same company and fiscal period. I paired the remark with the highest-ranked passage as candidate evidence. The generation and verification steps then checked whether that passage could support the claims used to generate a question.
 
 ## Synthetic question generation
 
@@ -218,23 +237,13 @@ generation_rate <- sprintf("%.1f%%", 100 * generation_status("accepted") / nrow(
 
 The synthetic-data pipeline processed `r generation_n(nrow(generation_inputs))` remark–passage inputs across the initial run and `r generation_n(sum(startsWith(unique(generation_cases$run), "batch-")))` batches, representing `r generation_n(length(unique(generation_inputs$remark_text_hash)))` distinct remark texts. BM25 proposed one passage per input from the filing for the same issuer and fiscal period. Within each batch, I grouped remarks that pointed to the same passage. This left `r generation_n(nrow(generation_cases))` generation cases covering `r generation_n(length(unique(generation_cases$passage_id)))` distinct passage IDs. A passage could appear in more than one batch.
 
-Following Promptagator (Dai et al., 2022), I used few-shot examples to guide Nemotron Nano 9B in generating a summary and then a question. The remark guided the topic, and the passage supplied the evidence. The final training example paired the generated question with the passage.
+Following Promptagator (Dai et al., 2022), I used few-shot examples to guide Nemotron Nano 9B (MLX Community, n.d.-a) in generating a summary and then a question. The remark guided the topic, and the passage supplied the evidence. The final training example paired the generated question with the passage.
 
-After the retrieval and evidence checks described below, removing `r sum(generation_cases$status == "accepted") - generation_unique` duplicate questions left `r generation_unique` unique accepted questions. I retained the first `r synthetic_questions` pairs for the experiment.
-
-## Training
-
-I constructed two datasets from remarks and their associated filing passages. The direct dataset used the original prepared remark as the query. It contained `r remark_filing_pairs` remark–passage pairs. These were recovered from accepted generation runs, where verification checked the generated summary against the passage. The passage could therefore support the topic without supporting every statement in the original remark.
-
-I fine-tuned MPNet for retrieval and MiniLM for reranking in separate runs for the two datasets. I used the same training procedure for both datasets to compare original remarks with generated questions as supervision. MPNet used paired InfoNCE to bring the query closer to its positive passage than to sampled negatives. MiniLM used binary cross-entropy to score query–passage pairs as positive or negative. For the main comparison, I prefixed both positive and negative passages with the issuer, filing year, and form.
-
-For each query and positive passage, I randomly sampled up to one negative from each of four groups: a different section of the same filing, the same form and section from a different fiscal period for the same issuer, the same form and section from another issuer in the same industry (preferring the same fiscal period), and any passage from another issuer. I used a fixed seed, drew passages from issuers in the same split as the query, excluded exact text duplicates after normalizing case and whitespace, and skipped groups with no eligible passage. These were assumed negatives. A passage from another section or fiscal period could still contain relevant evidence.
-
-The direct dataset contained 533 training and 28 validation pairs. The synthetic dataset contained 474 training and 26 validation pairs. I separated training and validation by issuer and chose checkpoints by validation MRR. Both the query form and the number of training pairs differed between the two conditions.
+After the retrieval and evidence checks described below, removing `r sum(generation_cases$status == "accepted") - generation_unique` duplicate questions left `r generation_unique` unique accepted questions. I retained the first `r synthetic_questions` question–passage pairs for synthetic-question training.
 
 ## Evaluation of generated data
 
-I used the generated question to test whether MPNet recovered the source passage in its top 50 and MiniLM kept it in the top five. JEV then checked whether the source passage supported the claims in the generated summary, including any figures, reporting periods, and qualifiers.
+I used the generated question to test whether MPNet recovered the source passage in its top 50 and MiniLM kept it in the top five. JEV (NetProjects, 2026) then checked whether the source passage supported the claims in the generated summary, including any figures, reporting periods, and qualifiers.
 
 The pipeline accepted `r generation_status("accepted")` of `r generation_n(nrow(generation_cases))` cases (`r generation_rate`). Table\~\ref{tab:generation-outcomes} reports the outcomes. The acceptance rate describes the pipeline’s decisions.
 
@@ -269,15 +278,16 @@ In a separate audit, I generated 100 questions and used JEV to judge each questi
 
 In practice, the process favored questions about reported financial results, especially questions about specific values and comparisons. Broader questions were harder to support with the retrieved evidence. This motivated the focus on FinRank’s quantitative questions in the training evaluations.
 
-# Experimental Setup
+## Training
 
-For each FinRank question, I ranked candidate passages from the same corpus of `r data_count("FinRank", "Unique candidate passages")` unique filing passages. Filtering conditions restricted the candidate pool before scoring the final ranking. In the MPNet–MiniLM conditions, MPNet ranked the passages and MiniLM reranked the top 20 eligible candidates. I averaged the metrics across questions. Recall at ranks 1, 5, 10, and 20 measures the fraction of supporting passages retrieved by each cutoff. MRR measures the reciprocal rank of the first supporting passage, and nDCG at rank 10 gives more weight to supporting passages near the top of the ranking. All scores are on a 0–100 scale.
+I constructed two training datasets from the accepted generation cases. The synthetic dataset contained the `r synthetic_questions` question–passage pairs described above. The direct dataset used the original remarks from all `r remark_filing_pairs` accepted cases, paired with their associated filing passages. Verification checked the generated summary against the passage. The passage could therefore support the topic without supporting every statement in the original remark.
 
-For the full set of `r data_count("FinRank", "Human-authored questions")` questions, I report FinRank’s saved TF-IDF, BM25, MPNet, and MPNet–MiniLM baselines, along with its BM25 oracle filter using the supplied issuer, filing year, and form. For the `r data_count("FinRank", "Quantitative evaluation questions")` quantitative questions, I report the same four unfiltered baselines and compare passage enrichment, query-derived filtering, both together, and enrichment with an oracle filter. On that same subset, I compare the metadata-enriched baseline with models fine-tuned on direct remark–passage pairs or synthetic question–passage pairs.
+I fine-tuned MPNet (Sentence Transformers, n.d.) for retrieval and MiniLM (Sentence Transformers – Cross-Encoders, n.d.) for reranking in separate runs for the two datasets. I used low-rank adaptation  for both datasets to compare original remarks with generated questions as supervision. MPNet used paired InfoNCE (van den Oord et al., 2019) to bring the query closer to its positive passage than to sampled negatives. MiniLM used binary cross-entropy to score query–passage pairs as positive or negative. For the main comparison, I prefixed both positive and negative passages with the issuer, filing year, and form.
 
-I used all questions FinRank labeled quantitative because the generation pipeline tended to produce questions about reported values and comparisons. Broader generated questions were harder to support with the retrieved passages. The quantitative label covers questions across several topics, including Financials and Accounting. This evaluation tests the training conditions on human-authored questions closer to the type of supervision the pipeline produced.
+For each query and positive passage, I randomly sampled up to one negative from each of four groups: a different section of the same filing, the same form and section from a different fiscal period for the same issuer, the same form and section from another issuer in the same industry (preferring the same fiscal period), and any passage from another issuer. I used a fixed seed, drew passages from issuers in the same split as the query, excluded exact text duplicates after normalizing case and whitespace, and skipped groups with no eligible passage. These were assumed negatives. A passage from another section or fiscal period could still contain relevant evidence.
 
-# Results and Discussion
+The direct dataset contained 533 training and 28 validation pairs. The synthetic dataset contained 474 training and 26 validation pairs. I separated training and validation by issuer and chose checkpoints by validation MRR. Both the query form and the number of training pairs differed between the two conditions. The [appendix](#sec-training-details) gives the training parameters and checkpoint-selection procedure.
+
 
 Table\~\ref{tab:retrieval-results} reports results for the full benchmark and its quantitative subset.
 
@@ -286,14 +296,31 @@ Table\~\ref{tab:retrieval-results} reports results for the full benchmark and it
 #| echo: false
 #| output: asis
 retrieval <- read.csv("../data/retrieval-results.csv", check.names = FALSE)
+retrieval <- retrieval[!startsWith(retrieval[["Source relative to Dearborn data"]],
+                                   "FinRank/baselines/"), ]
+retrieval$Condition[retrieval$Condition == "MPNet + MiniLM (rerun)"] <- "MPNet + MiniLM"
+retrieval <- retrieval[!retrieval$Condition %in% c(
+  "Enrichment + direct remark training",
+  "Enrichment + synthetic question training"
+), ]
 metrics <- c("Recall@1", "Recall@5", "Recall@10", "Recall@20", "MRR", "nDCG@10")
-print_results <- function(n, title) {
-  rows <- retrieval[retrieval$Questions == n, ]
+retrieval_score <- function(n, condition, metric) {
+  value <- retrieval[retrieval$Questions == n & retrieval$Condition == condition, metric]
+  stopifnot(length(value) == 1L, is.finite(value))
+  sprintf("%.2f", value)
+}
+synthetic_lora <- "Enrichment + LoRA (synthetic questions)"
+remarks_lora <- "Enrichment + LoRA (direct remarks)"
+enrichment <- "MPNet + MiniLM + enrichment"
+print_results <- function(rows, title) {
   stopifnot(nrow(rows) > 0L)
+  best <- vapply(rows[metrics], function(x) max(round(x, 2), na.rm = TRUE), numeric(1))
   cat("\\multicolumn{7}{@{}l}{\\textbf{", title, "}} \\\\ \n", sep = "")
   for (i in seq_len(nrow(rows))) {
     values <- unlist(rows[i, metrics], use.names = FALSE)
     cells <- ifelse(is.na(values), "--", sprintf("%.2f", values))
+    winners <- !is.na(values) & round(values, 2) == best
+    cells[winners] <- paste0("\\textbf{", cells[winners], "}")
     cat(paste(c(rows$Condition[i], cells), collapse = " & "), " \\\\ \n", sep = "")
   }
 }
@@ -301,23 +328,58 @@ cat("\\begin{table*}[t]\n\\centering\n\\small\n",
     "\\begin{tabular}{@{}lrrrrrr@{}}\n\\hline\n",
     "Condition & R@1 & R@5 & R@10 & R@20 & MRR & nDCG@10 \\\\ \n\\hline\n",
     sep = "")
-print_results(1185, "Full FinRank benchmark (1,185 questions)")
+condition_order <- c("MPNet + MiniLM", enrichment,
+                     "MPNet + MiniLM + query filter",
+                     "MPNet + MiniLM + enrichment + query filter",
+                     synthetic_lora, remarks_lora)
+experiment_rows <- function(n) {
+  rows <- retrieval[retrieval$Questions == n & retrieval$Condition %in% condition_order, ]
+  stopifnot(nrow(rows) == length(condition_order), setequal(rows$Condition, condition_order))
+  rows[match(condition_order, rows$Condition), ]
+}
+print_results(experiment_rows(1185), "Full FinRank benchmark (1,185 questions)")
 cat("\\hline\n")
-print_results(376, "Quantitative subset (376 questions)")
+print_results(experiment_rows(376), "Quantitative subset (376 questions)")
 cat("\\hline\n\\end{tabular}\n",
-    "\\caption{Gold-passage retrieval scores on a 0--100 scale. ",
-    "The dash indicates that FinRank did not report Recall@20 for filtered BM25.}\n",
+    "\\caption{Gold-passage retrieval scores on a 0--100 scale. Bold marks the highest score in each column within each main question-set block.}\n",
     "\\label{tab:retrieval-results}\n\\end{table*}\n", sep = "")
 ```
 
-**Metadata.** On the full benchmark, filtering BM25 with FinRank's source metadata raised Recall\@10 from 32.10 to 55.00. On the quantitative subset, adding passage metadata to MPNet and MiniLM raised Recall\@10 from 28.54 to 31.78 and nDCG\@10 from 18.33 to 21.24. Query-derived filtering alone reached 38.35 Recall\@10. Combining filtering and enrichment slightly lowered Recall\@10 to 37.94 and raised nDCG\@10 to 25.01, the best ranking score among the conditions that derived filters from the question. With enrichment and the supplied source metadata, the oracle reached 52.37 Recall\@10 and 36.29 nDCG\@10.
 
-**Supervised training.** With metadata enrichment alone, Recall\@10 was 31.78 and nDCG\@10 was 21.24. Direct remark training reached 28.57 and 19.41, while synthetic question training reached 30.75 and 20.54. Synthetic questions performed better than direct remarks on both measures in this comparison. Both fell below enrichment alone. The comparison changes both query form and training set size, which limits what I can attribute to the use of generated questions. An earlier synthetic training run improved recall while lowering nDCG\@10, so the outcome also depended on the training configuration and metric.
+# Experimental Setup
+
+For each FinRank question, I ranked candidate passages from the same corpus of `r data_count("FinRank", "Unique candidate passages")` unique filing passages. Filtering conditions restricted the candidate pool before scoring the final ranking. In the MPNet–MiniLM conditions, MPNet ranked the passages and MiniLM reranked the top 20 eligible candidates. I averaged the metrics across questions. Recall at ranks 1, 5, 10, and 20 measures the fraction of supporting passages retrieved by each cutoff. MRR measures the reciprocal rank of the first supporting passage, and nDCG at rank 10 gives more weight to supporting passages near the top of the ranking. All scores are on a 0–100 scale.
+
+On all 1,185 FinRank questions, I evaluated MPNet with MiniLM as the baseline for metadata enrichment, query filtering, and LoRA. I evaluated query filtering with and without enrichment on both question sets. On both the full benchmark and the quantitative subset, I compare enrichment alone with LoRA trained on direct remark–passage pairs or synthetic question–passage pairs. Both LoRA conditions use enrichment and the same validation-selected checkpoints on both question sets.
+
+I used all questions FinRank labeled quantitative because the generation pipeline tended to produce questions about reported values and comparisons. Broader generated questions were harder to support with the retrieved passages. The quantitative label covers questions across several topics, including Financials and Accounting. The quantitative subset tests the training conditions on human-authored questions closer to the supervision the pipeline produced. The full benchmark also includes qualitative questions.
+
+# Results and Discussion
+
+**Metadata.** On the full benchmark, enrichment raised Recall\@10 from `r retrieval_score(1185, "MPNet + MiniLM", "Recall@10")` to `r retrieval_score(1185, "MPNet + MiniLM + enrichment", "Recall@10")`. Filtering alone reached `r retrieval_score(1185, "MPNet + MiniLM + query filter", "Recall@10")` Recall\@10 and `r retrieval_score(1185, "MPNet + MiniLM + query filter", "Recall@20")` Recall\@20, compared with `r retrieval_score(1185, "MPNet + MiniLM + enrichment", "Recall@20")` Recall\@20 for enrichment alone. Combining enrichment and filtering led on all six metrics, reaching `r retrieval_score(1185, "MPNet + MiniLM + enrichment + query filter", "Recall@10")` Recall\@10 and `r retrieval_score(1185, "MPNet + MiniLM + enrichment + query filter", "nDCG@10")` nDCG\@10.
+
+On the quantitative subset, filtering alone led on Recall\@10 (`r retrieval_score(376, "MPNet + MiniLM + query filter", "Recall@10")`) and Recall\@20 (`r retrieval_score(376, "MPNet + MiniLM + query filter", "Recall@20")`). Combining enrichment and filtering led on the other four metrics, including nDCG\@10 (`r retrieval_score(376, "MPNet + MiniLM + enrichment + query filter", "nDCG@10")`).
+
+
+
+**LoRA training.** On the full benchmark, enrichment alone outperformed both LoRA conditions on all six metrics. Synthetic LoRA reached `r retrieval_score(1185, synthetic_lora, "Recall@10")` Recall\@10 and `r retrieval_score(1185, synthetic_lora, "nDCG@10")` nDCG\@10, while remarks LoRA reached `r retrieval_score(1185, remarks_lora, "Recall@10")` and `r retrieval_score(1185, remarks_lora, "nDCG@10")`. Both scored below enrichment alone. On the quantitative subset, synthetic LoRA reached `r retrieval_score(376, synthetic_lora, "Recall@10")` Recall\@10 and `r retrieval_score(376, synthetic_lora, "nDCG@10")` nDCG\@10, slightly above enrichment alone, while Recall\@20 fell from `r retrieval_score(376, enrichment, "Recall@20")` to `r retrieval_score(376, synthetic_lora, "Recall@20")`. Remarks LoRA scored below enrichment alone on every reported metric. The two LoRA conditions therefore showed no consistent improvement over enrichment alone.
+
+## Discussion
+Across both full FinRank and the Quantitative subset, the five test conditions exceeded the MPNet/MiniLM baseline. The top results overall came from the metadata enriched embeddings with the query filter. The two metadata actions work in different ways, and taken individually the enrichment is the stronger mechanism, but combined the query filter contributes to incremental recall gains.
+
+LoRA training with synthetic questions changed little from the metadata enriched baseline. The synthetically trained MPNet/MiniLM were slightly ahead in quantitative questions compared to enrichment alone (nDCG@10 21.59 vs 21.24), and slighty behind for full FinRank (nDCG@10 31.13 vs 31.69). The direct remarks statements are not sufficient on their own to aid retrieval post-training. The synthetic questions derived from the direct remarks outperform their original remarks across both datasets. 
+
+## Limitations
+
+Compute constraints limited the synthetic dataset used for LoRA training and validation to 500 question–passage pairs. Generating and verifying additional pairs was beyond the compute resources available for this study. Whether a larger verified dataset would improve retrieval remains an open question.
 
 # Conclusion
 
-- What transcript-derived supervision achieved on human-authored questions.
-- What limited human labeling enabled and where evidence verification remained necessary.
+LoRA training on earnings-call remarks does not provide a useful source of supervison for FinRank retrieval. Generating synthetic questions from the remarks and matched passages performs very similar to the metadata-enriched embeddings baseline for MPNet/MiniLM. However, neither LoRA trained retriever/reranker was able to match the addition of parsed query filters to the metadata-enrichment. Enrichment with query filtering led on all six metrics on the full benchmark with Recall@10 48.20, up from 35.11 for the MPNet–MiniLM baseline and 44.16 for the enrichment embeddings baseline.
+
+The synthetic generation pipeline provided a limited source supervision that performed best on remarks with quantitative financial questions with specific numeric results. These style of question make up 376 of the 1,185 FinRank benchmark questions, so the supervision is not broadly applicable. The 500 synthetic question-passage pairs performed better than direct remark but did not exceed enrichment alone. The process to identify remarks, match to passages, filter for usefulness, and generate questions is compute intensive and offers no benefit compared to the relative efficiency of parsing the key metadata filters from the question. The pipeline also required additional sources of human labeling to avoid the problems of boilerplate and repetitive language. 
+
+The technique was appealing as a source of scaled training data, but given the limited compute resources I have available, I could only scale to 500 synthetic questions. It remains to be seen if a larger sample could have improved LoRA training results.
 
 \newpage
 
@@ -329,19 +391,104 @@ Brown, S. V., & Tucker, J. W. (2011). Large-sample evidence on firms’ year-ove
 
 Dai, Z., Zhao, V. Y., Ma, J., Luan, Y., Ni, J., Lu, J., Bakalov, A., Guu, K., Hall, K. B., & Chang, M.-W. (2022). Promptagator: Few-shot dense retrieval from 8 examples. arXiv. https://arxiv.org/abs/2209.11755v1
 
+Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., & Chen, W. (2021). *LoRA: Low-rank adaptation of large language models*. arXiv. <https://arxiv.org/abs/2106.09685>
+
 Huang, Y., Tai, W., Zhou, F., Gao, Q., & Zhong, T. (2025). Extracting key insights from earnings call transcript via information-theoretic contrastive learning. Information Processing & Management, 62(3), Article 103998. https://doi.org/10.1016/j.ipm.2024.103998
 
 Karpukhin, V., Oğuz, B., Min, S., Lewis, P., Wu, L., Edunov, S., Chen, D., & Yih, W.-t. (2020). Dense passage retrieval for open-domain question answering. In Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP) (pp. 6769–6781). Association for Computational Linguistics. https://doi.org/10.18653/v1/2020.emnlp-main.550
 
 Mansouri, S., Saad, D., Wahrenburg, M., Weissel, M., & Woebbeking, F. (2026). FinRank: An evidence-grounded benchmark for financial question answering and retrieval over SEC filings. arXiv. https://arxiv.org/abs/2608.07400v1
 
+MLX Community. (n.d.-a). *NVIDIA-Nemotron-Nano-9B-v2-6bit* [Model card]. Hugging Face. <https://huggingface.co/mlx-community/NVIDIA-Nemotron-Nano-9B-v2-6bit>
+
+MLX Community. (n.d.-b). *Qwen3-8B-4bit* [Model card]. Hugging Face. <https://huggingface.co/mlx-community/Qwen3-8B-4bit>
+
 Myung, J., Park, J., & Han, J. (2025). HyST: LLM-powered hybrid retrieval over semi-structured tabular data. arXiv. https://arxiv.org/abs/2508.18048v1
+
+NetProjects. (2026). *AutoTrust-JEV-27B-v1.1-mlx-4bit* [Model card]. Hugging Face. <https://huggingface.co/netprojects/AutoTrust-JEV-27B-v1.1-mlx-4bit>
+
+Sentence Transformers – Cross-Encoders. (n.d.). *ms-marco-MiniLM-L6-v2* [Model card]. Hugging Face. <https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2>
+
+Sentence Transformers. (n.d.). *all-mpnet-base-v2* [Model card]. Hugging Face. <https://huggingface.co/sentence-transformers/all-mpnet-base-v2>
+
+Tran, K. (2025). S&P 500 earnings call transcripts \[Data set\]. Hugging Face. <https://huggingface.co/datasets/kurry/sp500_earnings_transcripts>
 
 van den Oord, A., Li, Y., & Vinyals, O. (2019). Representation learning with contrastive predictive coding (Version 2). arXiv. https://arxiv.org/abs/1807.03748v2
 
-Tran, Kurry (huggingface: [@kurry]). (2025). S&P 500 earnings call transcripts \[Data set\]. Hugging Face. <https://huggingface.co/datasets/kurry/sp500_earnings_transcripts>
+\newpage
 
 # Appendix
+
+## Training methods and parameters {#sec-training-details}
+
+### LoRA training settings
+
+I trained MPNet and MiniLM separately on each dataset, starting from the original pretrained checkpoints. I used the frozen pairs, negative samples, issuer splits, and passage metadata prefixes described in Methods. I trained on Apple Silicon using MPS. LoRA adapters targeted the attention query and value projections with rank 8, alpha 16, and dropout 0.05. I froze the base weights, including MiniLM’s scoring head.
+
+I used AdamW with a constant learning rate of $2\times10^{-5}$ for three epochs, seed 42, and gradient clipping at a norm of 1.0. MPNet used paired InfoNCE with a temperature of 0.05 and L2-normalized embeddings in batches of two queries. MiniLM used binary cross-entropy in batches of eight query–passage pairs and truncated inputs to 512 tokens. MPNet retained its pretrained maximum sequence length.
+
+### Validation and checkpoint selection
+
+I evaluated before the first update, every 25 optimizer steps, and at the final step. Validation used 2,269 distinct passages from held-out issuers. MPNet ranked the validation passage pool. MiniLM reranked fixed top-20 candidates from the original MPNet model, without adding missing supporting passages. A supporting passage absent from those candidates therefore remained a miss.
+
+I retained the checkpoint with the highest validation MRR, keeping the earliest checkpoint when scores tied. Including the initial checkpoint allowed selection of the original weights if training did not improve validation MRR. FinRank questions were not used for checkpoint selection.
+
+## Metadata enrichment and HyST examples {#sec-hyst-filter}
+
+**Question** Could metadata extracted from a question narrow the candidate passages to the relevant company and filing period without using the question’s gold source metadata?
+
+**Approach** I adapted the query-derived filtering idea from Myung et al. (2025). Nemotron Nano 9B (MLX Community, n.d.-a) extracted the issuer, fiscal year, fiscal period, and any explicitly named filing year and form. I constrained the output to a structured schema with allowed values. Missing information was left unspecified; failed extraction produced no filters.
+
+I then mapped the extracted fields to issuer, year, and form filters. An explicitly named filing year took precedence. Otherwise, a full fiscal year or fourth quarter mapped to Form 10-K, allowing both that year and the next year to accommodate fiscal-year and filing-year labels. First through third quarters mapped to Form 10-Q in the stated year. A year without a period allowed that year and the next, without restricting form. These were rules for this benchmark’s issuers, not a general fiscal-calendar resolver.
+
+### Worked examples
+
+**Passage enrichment.** For a passage labeled Exxon Mobil (XOM), document year 2024, and Form 10-K, the input to both models takes this form. The bracketed line stands for the original passage text.
+
+```text
+Observed source metadata:
+Issuer: Exxon Mobil (XOM);
+document year: 2024; form: 10-K.
+Passage:
+[Original passage text]
+```
+
+**HyST filter.** Consider the illustrative question “What was Exxon Mobil’s net income in Q4 2023?” Here is an example of the structured extraction. The question states a fiscal period and leaves the filing year and form unspecified.
+
+```json
+{
+  "ticker": "XOM",
+  "fiscal_year": 2023,
+  "fiscal_period": "Q4",
+  "named_filing_year": null,
+  "named_form": null
+}
+```
+
+The fiscal-period rules turn that extraction into this passage filter.
+
+```json
+{
+  "ticker": {"$eq": "XOM"},
+  "year": {"$in": [2023, 2024]},
+  "doc_type": {"$eq": "10-K"}
+}
+```
+
+The example passage above is eligible. A 2023 XOM Form 10-Q or a 2024 Form 10-K from another issuer would be excluded.
+
+Filtering restricted the eligible passage pool; MPNet ranked candidates and MiniLM reranked the top 20 eligible passages. A supporting passage excluded by the filter counted as a retrieval miss. Passage enrichment was a separate operation: it added metadata to passage text rather than excluding candidates.
+
+```{r}
+#| label: hyst-case-study-results
+#| include: false
+hyst_results <- jsonlite::fromJSON("../data/experiments/finrank_hyst_filter/v2_enriched/results.json")$summary
+hyst_score <- function(condition, metric) {
+  sprintf("%.2f", hyst_results[[condition]][[metric]])
+}
+```
+
+**Result** On the 376 quantitative questions, query-derived filtering without enrichment reached `r hyst_score("hyst_raw_rerank", "recall@10")` Recall@10. With enrichment, it reached `r hyst_score("hyst_enriched_rerank", "recall@10")` Recall@10 and `r hyst_score("hyst_enriched_rerank", "ndcg@10")` nDCG@10, compared with `r hyst_score("enriched_rerank", "recall@10")` and `r hyst_score("enriched_rerank", "ndcg@10")` for enrichment alone. These retrieval results measure the effect of filtering, not the accuracy of each extracted field. Incorrect extraction or period mapping can exclude useful evidence.
 
 ## ECT-SKIE-inspired remark selection {#sec-ect-skie}
 
