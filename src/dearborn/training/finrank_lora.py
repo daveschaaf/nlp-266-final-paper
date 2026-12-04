@@ -42,7 +42,7 @@ def save_best(encoder, path):
     del merged
 
 
-def train_one(out,metadata,kind,rate,device=None, lora_rank=8, lora_alpha=16, lora_dropout=0.05):
+def train_one(out,metadata,kind,rate,device=None, lora_rank=8, lora_alpha=16, lora_dropout=0.05, epoch_validation=False):
     import torch
     from sentence_transformers import SentenceTransformer,CrossEncoder
     plan=json.loads((out/'plan.json').read_text());settings=plan['request']
@@ -72,12 +72,14 @@ def train_one(out,metadata,kind,rate,device=None, lora_rank=8, lora_alpha=16, lo
     optimizer=torch.optim.AdamW((p for p in model.parameters() if p.requires_grad),lr=rate)
     items=[r for r in records if r['split']=='train'] if kind=='retriever' else pair_rows(records,'train')
     batch_size=settings[kind+'_batch_size'];steps_per_epoch=(len(items)+batch_size-1)//batch_size;total_steps=steps_per_epoch*settings['epochs']
+    validation_interval=steps_per_epoch if epoch_validation else settings['evaluate_every_steps']
+    first_selection_step=2*steps_per_epoch if epoch_validation else 0
     start=0;history=[];best=-1.;best_step=0;total_loss=0.;count=0;started=time.perf_counter();cpu=time.process_time()
     def checkpoint(step):
         nonlocal best,best_step
         metrics=validate(encoder,kind,records,pool,golds,heads,device,settings['temperature'])
         history.append(dict(step=step,epoch=step/steps_per_epoch,train_loss=total_loss/count if count else None,validation=metrics))
-        if metrics['mrr']>best:
+        if step>=first_selection_step and metrics['mrr']>best:
             best=metrics['mrr'];best_step=step;save_best(encoder,directory/'best')
         payload=dict(config=config,step=step,model=model.state_dict(),optimizer=optimizer.state_dict(),history=history,best=best,best_step=best_step,total_loss=total_loss,count=count,torch_rng=torch.get_rng_state())
         if device=='mps':payload['mps_rng']=torch.mps.get_rng_state()
@@ -96,6 +98,8 @@ def train_one(out,metadata,kind,rate,device=None, lora_rank=8, lora_alpha=16, lo
         start=p['step'];history=p['history'];best=p['best'];best_step=p['best_step'];total_loss=p['total_loss'];count=p['count'];torch.set_rng_state(p['torch_rng'].cpu())
         if device=='mps' and 'mps_rng' in p:torch.mps.set_rng_state(p['mps_rng'].cpu())
         if device.startswith('cuda') and 'cuda_rng' in p:torch.cuda.set_rng_state_all(p['cuda_rng'])
+        if epoch_validation and (best_step<first_selection_step or best_step%steps_per_epoch):
+            best=-1.;best_step=0
         del p;print(f'RESUME {directory.relative_to(out)} step={start}',flush=True)
     else:checkpoint(0)
     model.train()
@@ -112,7 +116,7 @@ def train_one(out,metadata,kind,rate,device=None, lora_rank=8, lora_alpha=16, lo
             if not torch.isfinite(loss):raise FloatingPointError(f'Non-finite loss step={step}')
             loss.backward();torch.nn.utils.clip_grad_norm_(model.parameters(),1.,error_if_nonfinite=True);optimizer.step()
             total_loss+=loss.item()*len(batch);count+=len(batch)
-            if step%settings['evaluate_every_steps']==0 or step==total_steps:checkpoint(step)
+            if step%validation_interval==0 or step==total_steps:checkpoint(step)
     del model,encoder,optimizer;cleanup()
 
 
@@ -126,6 +130,7 @@ def main(kind):
     parser.add_argument('--alpha', type=int, default=16)
     parser.add_argument('--dropout', type=float, default=0.05)
     parser.add_argument('--raw', action='store_true', help='Omit passage metadata prefixes')
+    parser.add_argument('--epoch-validation', action='store_true', help='Validate at epoch boundaries and select from epoch two onward')
     parser.add_argument('--prepare-only', action='store_true')
     args = parser.parse_args()
     if args.rank < 1 or args.alpha < 1 or not 0 <= args.dropout < 1 or args.learning_rate <= 0:
@@ -152,4 +157,4 @@ def main(kind):
             print('Frozen inputs verified; no models loaded.')
             return
         train_one(out, not args.raw, kind, args.learning_rate, args.device,
-                  args.rank, args.alpha, args.dropout)
+                  args.rank, args.alpha, args.dropout, args.epoch_validation)

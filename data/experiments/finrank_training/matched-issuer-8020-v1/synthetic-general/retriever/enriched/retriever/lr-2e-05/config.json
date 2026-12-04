@@ -1,0 +1,11 @@
+{
+  "plan_sha256": "a4308f371501556301d62e1059423d6d66426400a790f1fe9c6bbaa6c7418af7",
+  "metadata": true,
+  "component": "retriever",
+  "learning_rate": 2e-05,
+  "lora": {
+    "rank": 8,
+    "alpha": 16,
+    "dropout": 0.05
+  }
+}

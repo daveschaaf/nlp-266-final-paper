@@ -1,0 +1,27 @@
+{
+  "request": {
+    "version": "matched-issuer-8020-v1",
+    "query_mode": "synthetic",
+    "negative_policy": "general",
+    "seed": 42,
+    "epochs": 6,
+    "evaluate_every_steps": 25,
+    "temperature": 0.05,
+    "retriever_batch_size": 2,
+    "reranker_batch_size": 8,
+    "reranker_max_length": 512,
+    "selection": "Highest validation MRR, earliest tie",
+    "mining_model": "sentence-transformers/all-mpnet-base-v2",
+    "mining_model_hash": null,
+    "split_sha256": "9fcd29e65b00ee89f59f3a4bfde8aca622e159124636b9d31aa796bf308cbaad"
+  },
+  "counts": {
+    "train": 449,
+    "validation": 112,
+    "negative_counts": {
+      "different_section": 885,
+      "different_issuer": 911
+    }
+  },
+  "records_sha256": "f49bd7ab79320bb81fc641ad37235292263ece7d2d23e40353a06bd30606e8ce"
+}

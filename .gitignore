@@ -25,3 +25,8 @@ __pycache__/
 /paper/paper.aux
 /paper/paper.log
 /paper/paper.tex
+
+# Local logs, stale rendered paper, and reproduction outputs
+/logs/*.log
+/paper/paper.pdf
+/reproduction/
