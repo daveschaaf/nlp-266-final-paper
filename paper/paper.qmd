@@ -158,7 +158,7 @@ I parsed `r n_transcripts` earnings-call transcripts into prepared remarks and a
 
 # Methods
 
-I used MPNet to retrieve and rank filing passages by the dot product query and passage embeddings. Passage enrichment supplied filing context into the passage embedding, while HyST restricted retrieval using information extracted from the question.
+I used MPNet to retrieve and rank filing passages by the dot product of query and passage embeddings. Passage enrichment supplied filing context into the passage embedding, while HyST restricted retrieval using information extracted from the question.
 
 ## Metadata enhancement for questions and passages
 
