@@ -1,5 +1,5 @@
 ---
-title: "Earnings Call Supervision for SEC Filing Retrieval: A FinRank Study"
+title: "Query Filtering and Earnings-Call Supervision for SEC Filing Retrieval: A FinRank Study"
 author: "David Schaaf"
 date: "2026-12-07"
 date-format: "MMMM D, YYYY"
@@ -461,7 +461,7 @@ van den Oord, A., Li, Y., & Vinyals, O. (2019). Representation learning with con
 
 ## Few-shot question examples {#sec-question-examples}
 
-The question-generation prompt used four anonymized examples adapted from FinRank. Each example supplied a company name and a summary, followed by a sample standalone question. The company names were fictional and the text was rephrased. The source record IDs are unverified, so overlap between the original examples and either evaluation set could not be determined at the record level.
+The question-generation prompt used four anonymized examples adapted from FinRank. Each example supplied a company name and a summary, followed by a sample standalone question. The company names were fictional and the text was rephrased. The source record IDs are unverified, so overlap between the original examples and the FinRank evaluation set could not be determined at the record level.
 
 1. **Summary.** Cedar Property Trust reported 98.7% portfolio occupancy at September 30, 2024. **Question.** What was Cedar Property Trust’s portfolio occupancy rate at September 30, 2024?
 2. **Summary.** Delta Bank repurchased 1.2 million common shares in Q3 2024 for a total cost of $200 million, including excise tax. **Question.** How much did Delta Bank spend on common-share repurchases in Q3 2024, including excise tax?
@@ -472,7 +472,7 @@ The question-generation prompt used four anonymized examples adapted from FinRan
 
 ### LoRA training settings
 
-I trained MPNet starting from MPNet (all-mpnet-base-v2). I used the frozen pairs, ranked negatives, issuer splits, and passage metadata prefixes described in Methods. I trained on Apple Silicon using MPS. LoRA adapters targeted the attention query and value projections with rank 8, alpha 16, and dropout 0.05. I froze the base weights.
+I initialized training from pretrained all-mpnet-base-v2. I used the frozen pairs, ranked negatives, issuer splits, and passage metadata prefixes described in Methods. I trained on Apple Silicon using MPS. LoRA adapters targeted the attention query and value projections with rank 8, alpha 16, and dropout 0.05. I froze the base weights.
 
 Three PACCAR pairs needed extra wrong-section passages to reach four distinct negatives.
 
@@ -486,12 +486,11 @@ Each of the 112 validation questions was ranked against the same 14,387 distinct
 
 ### Passage enrichment{#passage-enrichment-example}
 
-For a passage labeled Exxon Mobil (XOM), document year 2024, and Form 10-K, the input to both models takes this form. The bracketed line stands for the original passage text.
+For a passage labeled Exxon Mobil (XOM), document year 2024, and Form 10-K, the input to MPNet takes this form. The bracketed line stands for the original passage text.
 
 ```text
 Observed source metadata:
-Issuer: Exxon Mobil (XOM);
-document year: 2024; form: 10-K.
+Issuer: Exxon Mobil (XOM); document year: 2024; form: 10-K.
 Passage:
 [Original passage text]
 ```
@@ -499,6 +498,8 @@ Passage:
 
 
 ### HyST filtering {#sec-hyst-filter}
+
+I rebuilt the filters from the saved Nemotron extractions using the fiscal-period mapping rules. An explicitly named filing year took precedence, with a form restriction only when the form was also named. Otherwise, FY or Q4 in year N mapped to Form 10-K in N or N+1; Q1–Q3 mapped to Form 10-Q in N. A fiscal year without a period allowed N or N+1 without a form restriction. Without a year, only an extracted issuer restricted retrieval. Fields that Nemotron could not parse were left blank and imposed no restriction.
 
 Consider the illustrative question “What was Exxon Mobil’s net income in Q4 2023?” Here is an example of the structured extraction. The question states a fiscal period and leaves the filing year and form unspecified.
 
@@ -524,7 +525,7 @@ The fiscal-period rules turn that extraction into this passage filter.
 
 ## Separate audit of generated questions {#sec-generated-question-audit}
 
-In a separate audit, I generated 100 questions and used JEV to judge each question and its proposed answer against the supplied filing evidence. I recorded source-passage recovery separately and reviewed the 59 cases JEV accepted. The review identified unsupported claims and cases where the question or answer needed a correction to its scope or reporting period.
+In a separate audit, I generated 100 questions and used JEV to judge each question and its proposed answer against the supplied filing evidence. I recorded source-passage recovery separately and reviewed the 59 cases JEV accepted. The review identified unsupported claims and cases where the question or answer needed a correction to its scope or reporting period. This audit and its corrected examples were separate from the final training set. The 561 final pairs retained their original accepted question text; the audit corrections were not used for training.
 
 ## ECT-SKIE-inspired remark selection {#sec-ect-skie}
 

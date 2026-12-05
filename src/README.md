@@ -9,3 +9,5 @@ The current experiment and reproduction commands are documented in the [reposito
 - `export_generation_cases.py`: regenerate the generation-outcomes CSV.
 
 Some historically named modules, including `finrank_quantitative_baseline.py`, remain because the current runners import their shared helpers. Older reranker helpers also support generation screening or shared training infrastructure; their presence does not mean the final evaluation reranks passages.
+
+- `export_paired_metrics.py`: convert fresh MPNet evaluation outputs to the R@10/MRR paired-test inputs.

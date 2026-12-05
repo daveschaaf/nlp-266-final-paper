@@ -39,7 +39,9 @@ run_paired_recall_tests <- function(data_dir = ".") {
 # Run directly with Rscript data/paired-recall-tests.R; sourcing only defines the function.
 if (sys.nframe() == 0L) {
   script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1])
-  data_dir <- dirname(normalizePath(script))
+  args <- commandArgs(trailingOnly = TRUE)
+  if (length(args) > 1L) stop("Usage: Rscript paired-recall-tests.R [data-directory]")
+  data_dir <- if (length(args)) normalizePath(args[1]) else dirname(normalizePath(script))
   result <- run_paired_recall_tests(data_dir)
   write.csv(result, file.path(data_dir, "paired-recall-tests.csv"), row.names = FALSE)
   print(result, row.names = FALSE)

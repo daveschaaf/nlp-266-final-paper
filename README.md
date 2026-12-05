@@ -99,6 +99,24 @@ This command mines **and trains**; the frozen-input route above is preferred for
 
 ## Paired R@10 and MRR tests
 
+To compute tests from a **new evaluation run**, export its per-question scores and point the R script at that directory:
+
+```bash
+uv run python src/export_paired_metrics.py \
+  --evaluation-dir reproduction/evaluation \
+  --output-dir reproduction/paired-tests
+Rscript data/paired-recall-tests.R reproduction/paired-tests
+```
+
+This writes per-question inputs, provenance, and the twelve test results under `reproduction/paired-tests`, without replacing the paper’s saved data.
+
+
 Run `Rscript data/paired-recall-tests.R` to regenerate `data/paired-recall-tests.csv`. The script uses only base R and reads `data/paired-recall-per-question.csv`: unrounded per-question R@10 and reciprocal-rank values for the same 1,185 question IDs in each of the four enriched conditions. `data/paired-recall-provenance.json` records the input evaluation hashes.
 
 Each two-sided paired t-test tests whether the per-question mean difference is zero. Bonferroni correction is applied to the six comparisons separately for each metric (alpha = 0.05/6); this is not a single correction across all twelve tests. The paper sources the R script to calculate its table and inline values directly.
+
+## Reproduction checks
+
+The tracked-file workflow was checked in a clean repository snapshot using an existing Python environment: the 561-pair export and generation-outcome CSV reproduced byte-for-byte, frozen training inputs passed `--prepare-only`, both training/evaluation CLIs loaded, and the R tests ran. The final evaluator previously reproduced all 36 saved scores from the original step-675 checkpoint. No fresh six-epoch training run or clean dependency installation was performed for this audit.
+
+The paired-data exporter completes the path from a new evaluation to the reported statistical tests. Model weights are external or regenerated; the dataset, split, negative samples, validation passages, saved HyST extractions, and analysis code are in the repository.
