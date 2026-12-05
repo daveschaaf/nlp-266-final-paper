@@ -164,7 +164,7 @@ I used MPNet to retrieve and rank filing passages by the dot product query and p
 
 To create the metadata enriched embeddings, I prefixed each passage with its issuer, document year, and filing form before MPNet encoded it. For a passage with identical text in multiple filings, the prefix listed all observed source labels. The question and candidate pool stayed the same. 
 
-For query filtering, Nemotron Nano 9B (MLX Community,n.d.-a) extracted the issuer and any filing or fiscal-period information stated in the question. Not all questions provided full context to precisely extract metadata equivalent to the FinRank oracle metadata. I left metadata fields blank when the extractor returned no value. I mapped those fields to issuer, document year, and form restrictions. The [appendix](#metadata-examples) shows how the passage prefix and query filter work for the same issuer.
+For query filtering, Nemotron Nano 9B (MLX Community, n.d.-a) extracted the issuer and any filing or fiscal-period information stated in the question. Not all questions provided full context to precisely extract metadata equivalent to the FinRank oracle metadata. I left metadata fields blank when the extractor returned no value. I mapped those fields to issuer, document year, and form restrictions. The [appendix](#metadata-examples) shows how the passage prefix and query filter work for the same issuer.
 
 ## Training set construction
 
@@ -411,9 +411,9 @@ LoRA training, HyST filtering, and their combination each significantly improved
 
 Earnings-call-derived questions helped LoRA training improve the MPNet retriever significantly over enriched Base MPNet on R@10 and MRR. Both HyST and LoRA training improved all six metrics over the baseline. Adding LoRA training to HyST put supporting passages higher in the ranking by several measures, but recovered fewer supporting passages at ranks 10 and 20 than HyST with Base MPNet. The differences in R@10 and MRR were not statistically significant at the Bonferroni-corrected threshold.
 
-This study does not tell us whether HyST and LoRA used the same information or underlying patterns in the data. Combining the methods produced small, inconsistent changes. It is possible that LoRA training used the same issuer, year, and form information, but this analysis cannot confirm that. The synthetic dataset contained 561 accepted pairs, of which 449 were used for training with assumed negatives. This study does not establish whether more training data would lead to further performance gains.
+These results align with and extend the with the metadata-enriched embedding work from Bin Yousuf. My results demonstrate that SEC filing retrieval can be aided futher by adapting the question-derived query-filters from Myung and combining them with enriched embeddings. 
 
-Compute constraints limited the synthetic dataset used for LoRA training and validation to `r generation_n(synthetic_questions)` question–passage pairs. Generating and verifying additional pairs was beyond the compute resources available for this study. Whether a larger verified dataset would improve retrieval remains an open question.
+This study does not tell us whether HyST and LoRA used the same information or underlying patterns in the data. Combining the methods produced small, inconsistent changes. It is possible that LoRA training used the same issuer, year, and form information, but this analysis cannot confirm that. The synthetic dataset contained 561 accepted pairs, of which 449 were used for training with assumed negatives. This study does not establish whether more training data would lead to further performance gains.
 
 # Conclusion
 
