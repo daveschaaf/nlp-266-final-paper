@@ -96,3 +96,9 @@ PYTHONPATH=src uv run python -m dearborn.training.finrank_8020_train \
 ```
 
 This command mines **and trains**; the frozen-input route above is preferred for reproducing the reported training set. Existing staged mining inputs are reused, so running it in the original checkout does not demonstrate fresh mining.
+
+## Paired R@10 and MRR tests
+
+Run `Rscript data/paired-recall-tests.R` to regenerate `data/paired-recall-tests.csv`. The script uses only base R and reads `data/paired-recall-per-question.csv`: unrounded per-question R@10 and reciprocal-rank values for the same 1,185 question IDs in each of the four enriched conditions. `data/paired-recall-provenance.json` records the input evaluation hashes.
+
+Each two-sided paired t-test tests whether the per-question mean difference is zero. Bonferroni correction is applied to the six comparisons separately for each metric (alpha = 0.05/6); this is not a single correction across all twelve tests. The paper sources the R script to calculate its table and inline values directly.

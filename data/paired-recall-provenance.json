@@ -1,0 +1,29 @@
+{
+  "source": "MPNet-only evaluation verified against all 36 saved aggregate scores",
+  "source_sha256": {
+    "base-enriched.json": "d23bb9834e02148be88352dbdd508bc687dc6347a8dea0ab53a35cc6faa55e33",
+    "lora.json": "4c478938c3fdd3943f709f82a22f6c9cc635b9bc0d27a8ccbfeef60dbba1f62e",
+    "base-enriched-hyst.json": "96d73a929629f20882acfb19684adafc5e7757a3e00f8012f8dfac646a5fcb0b",
+    "lora-hyst.json": "6efb5915ba5f29687ffc1c276b39ebcbb0f0f9a6eece31af9b6b5f02d39f3544"
+  },
+  "evaluation_plan": {
+    "query_sha256": "10101d9b1b14bad378362d21a1682b258eb6cec5fdc5d4e806f928f93caafda0",
+    "raw_corpus_sha256": "27eac0e3fb52b35a401305711d2effe0fa6e7bfcfb9a18e442b2a79325b513f6",
+    "enriched_corpus_sha256": "f73bb8b84b863ffedf9132c934957697996f450bcc823d394e3ea648929b0717",
+    "extractions_sha256": "636b6910ece9e9cb6908cde7f0b485f0d36c96212d17aa2370a78b51ae77745d",
+    "applied_filters_sha256": "ec58bc91a86a6c51de89594365158d7a03797a7b1110e3a2758c96bf661ed65f",
+    "checkpoint_sha256": "33afb1d1e7bfc326c6e5edf8d7727a8984d5643b8d534301112a8f76b02a38d5",
+    "device": "mps",
+    "similarity": "dot product of L2-normalized embeddings",
+    "reranking": false,
+    "gold_injection": false,
+    "query_count": 1185,
+    "passage_count": 5230
+  },
+  "scale": "Per-question recall@10 and reciprocal rank range from 0 to 1. MRR denotes the mean of reciprocal ranks. Both reported mean differences multiply by 100.",
+  "family": "Six pairwise comparisons separately for each metric; Bonferroni alpha = 0.05/6.",
+  "metrics": [
+    "R@10",
+    "MRR"
+  ]
+}
