@@ -25,29 +25,27 @@ format:
           {\normalsize UC Berkeley MIDS\par NLP 266\par \@date\par}%
           \vskip 0.3in plus 2fil minus 0.1in}{}{}
         \makeatother
-abstract: "SEC filings often use similar language across companies and reporting periods, making it difficult to retrieve passages from the right filing. I tested whether earnings-call transcripts could provide supervision for SEC passage retrieval. I matched substantive prepared remarks to passages from the corresponding filings and used those pairs to generate filing-grounded questions. I used 561 accepted question–passage pairs to fine-tune MPNet with low-rank adaptation (LoRA), separating training and validation by issuer. I compared pretrained and LoRA-trained MPNet with HyST query filtering off and on, keeping passage enrichment fixed. I also evaluated pretrained MPNet without enrichment.
+abstract: "SEC filings often use similar language across companies and reporting periods, making it difficult to retrieve passages from the right filing. I tested whether earnings-call transcripts could provide supervision for SEC passage retrieval. I matched substantive prepared remarks to passages from the corresponding filings and used those pairs to generate filing-grounded questions. I used 561 accepted question–passage pairs to fine-tune MPNet with low-rank adaptation (LoRA), separating training and validation by issuer. I compared pretrained and LoRA-trained MPNet with HyST query filtering off and on, keeping passage enrichment fixed. I also evaluated base MPNet without enrichment.
 
-I evaluated MPNet rankings without reranking on all 1,185 FinRank questions. Without HyST, passage enrichment raised recall@10 from 31.88 to 39.25, and LoRA raised it to 42.95 while improving all six metrics over the enriched baseline. With HyST, enrichment raised pretrained MPNet’s recall@10 from 38.94 to 44.42. LoRA improved recall@1, recall@5, MRR, and nDCG@10, but recall@10 fell to 44.21 and recall@20 fell from 55.44 to 53.07. Earnings-call-derived supervision improved retrieval without query filtering, while its effect with HyST depended on the metric."
+I evaluated MPNet rankings without reranking on all 1,185 FinRank questions. Without HyST, passage enrichment raised recall@10 from 31.88 to 39.25, and LoRA raised it to 42.95 while improving all six metrics over the enriched baseline. With HyST, enrichment raised base MPNet’s recall@10 from 38.94 to 44.42. LoRA improved recall@1, recall@5, MRR, and nDCG@10, but recall@10 fell to 44.21 and recall@20 fell from 55.44 to 53.07. Earnings-call-derived supervision improved retrieval without query filtering, while its effect with HyST depended on the metric."
 editor: visual
 ---
 
 # Introduction
 
-SEC filings are the primary data source available for public companies. They are legal documents with substantial boilerplate and text carried across filing periods. This linguistic style and repetition create a challenge for identifying and retrieving key information about the companies. FinRank (Mansouri et al., 2026) established a benchmark for this task using human-authored questions with matched filing passages. The dataset includes hard negatives and passage metadata such as issuer, year, and filing type. 
-
-In FinRank’s published full-benchmark results, MPNet performed on par with lexical retrieval. For recall@20, it recovered 42.0% of supporting passages on average, compared with 41.9% for TF-IDF and 40.1% for BM25. 
+SEC filings are the primary data source available for public companies. They are legal documents with substantial boilerplate and text carried across filing periods. This linguistic style and repetition create a challenge for identifying and retrieving key information about the companies. FinRank (Mansouri et al., 2026) established a benchmark for this task using human-authored questions with matched filing passages. The dataset includes hard negatives and passage metadata such as issuer, year, and filing type. In FinRank’s published full-benchmark results, MPNet performed on par with lexical retrieval. For recall@20, it recovered 42.0% of supporting passages on average, compared with 41.9% for TF-IDF and 40.1% for BM25. 
 
 On earnings calls, management discusses the company’s performance and financial results for the quarter. The prepared remarks highlight key aspects of the company’s performance in conversational language (Huang et al., 2025). These remarks could help identify what to ask about in the corresponding SEC filings. I use the remarks to guide question generation and matched filing passages to ground the answers. This could reduce the human effort involved and provide a scalable method for creating question–passage pairs for model training.
 
-I use metadata-enriched MPNet as the baseline and compare LoRA training with HyST query filtering. I also evaluate pretrained MPNet without enrichment to measure what passage enrichment contributes. I fine-tuned MPNet with low-rank adaptation (LoRA) using synthetic questions derived from earnings-call remarks and grounded in matched SEC filing passages. I also adapted HyST (Hybrid retrieval over Semi-structured Tabular data; Myung, 2025) to use information in the question to restrict retrieval by issuer, year, and filing type. I compare pretrained MPNet and LoRA-trained MPNet with HyST off and on, keeping passage enrichment (Bin Yousuf, 2026) fixed.
+I use metadata-enriched MPNet as the baseline and compare LoRA training with HyST query filtering. I also evaluate base MPNet without enrichment to measure what passage enrichment contributes. I fine-tuned MPNet with low-rank adaptation (LoRA) using synthetic questions derived from earnings-call remarks and grounded in matched SEC filing passages. I also adapted HyST (Hybrid retrieval over Semi-structured Tabular data; Myung, 2025) to use information in the question to restrict retrieval by issuer, year, and filing type. I compare base MPNet and LoRA-trained MPNet with HyST off and on, keeping passage enrichment (Bin Yousuf, 2026) fixed.
 
-Does LoRA training on earnings-call-derived synthetic questions grounded in SEC filing passages significantly improve recall@10 and MRR over pretrained MPNet when both use metadata-enriched passages?
+Does LoRA training on earnings-call-derived synthetic questions grounded in SEC filing passages significantly improve recall@10 and MRR over base MPNet when both use metadata-enriched passages?
 
 Does HyST query filtering significantly improve recall@10 and MRR, and does combining it with LoRA training improve these metrics over either approach alone?
 
 ## Contributions
 
-I adapted Promptagator to SEC filings by using earnings-call remarks to guide what to ask and matched filing passages to ground the questions. I used the resulting question–passage pairs to fine-tune MPNet with LoRA. I also adapted HyST to SEC filings and compared LoRA training and query filtering separately and together, with passage enrichment held fixed. I evaluated these approaches on all 1,185 FinRank questions.
+I adapted Promptagator to SEC filings by using earnings-call remarks to guide what to ask and matched filing passages to ground the questions. I included 561 accepted question–passage pairs with their issuer-separated training and validation split in the repository. I used these pairs to fine-tune MPNet with LoRA and adapted HyST to extract filing constraints from questions. I compared training and query filtering separately and together on all 1,185 FinRank questions, with passage enrichment held fixed, and tested differences in R@10 and MRR using paired comparisons.
 
 ```{r}
 #| label: data-construction-counts
@@ -160,21 +158,19 @@ I parsed `r n_transcripts` earnings-call transcripts into prepared remarks and a
 
 # Methods
 
-I used MPNet to retrieve and rank filing passages by the dot product of L2-normalized query and passage embeddings, equivalent to cosine similarity. Passage enrichment supplied filing context, while HyST restricted retrieval using information extracted from the question.
+I used MPNet to retrieve and rank filing passages by the dot product query and passage embeddings. Passage enrichment supplied filing context into the passage embedding, while HyST restricted retrieval using information extracted from the question.
 
 ## Metadata enhancement for questions and passages
 
 To create the metadata enriched embeddings, I prefixed each passage with its issuer, document year, and filing form before MPNet encoded it. For a passage with identical text in multiple filings, the prefix listed all observed source labels. The question and candidate pool stayed the same. 
 
-For query filtering, Nemotron extracted the issuer and any filing or fiscal-period information stated in the question. Not all questions provided full context to precisely extract metadata equivalent to the FinRank oracle metadata. I left metadata fields blank when the extractor returned no value. I mapped those fields to issuer, document year, and form restrictions. 
-
-The [appendix](#metadata-examples) shows how the passage prefix and query filter work for the same issuer.
+For query filtering, Nemotron Nano 9B (MLX Community,n.d.-a) extracted the issuer and any filing or fiscal-period information stated in the question. Not all questions provided full context to precisely extract metadata equivalent to the FinRank oracle metadata. I left metadata fields blank when the extractor returned no value. I mapped those fields to issuer, document year, and form restrictions. The [appendix](#metadata-examples) shows how the passage prefix and query filter work for the same issuer.
 
 ## Training set construction
 
 I constructed the training set by selecting substantive remarks in earnings-call transcripts, matching them to passages in the corresponding SEC filings, and generating questions grounded in those passages.
 
-I initially adapted ECT-SKIE (Huang et al., 2025) to select substantive remarks and match them to filing passages in a single model. However, boilerplate in a call could match boilerplate in the filing, making the model unreliable for selecting substantive remarks. These results led me to address selection and matching separately. The [appendix](#sec-ect-skie) reports the approach and results.
+I initially adapted ECT-SKIE (Earnings Call Transcript via Structure-Aware Key Insight Extraction; Huang et al., 2025) to select substantive remarks and match them to filing passages in a single model. However, boilerplate in a call could match boilerplate in the filing, making the model unreliable for selecting substantive remarks. These results led me to address selection and matching separately. The [appendix](#sec-ect-skie) reports the approach and results.
 
 ```{r}
 #| label: load-blinded-audit
@@ -260,7 +256,7 @@ generation_unique <- length(unique(generation_cases$accepted_question_hash[
 generation_rate <- sprintf("%.1f%%", 100 * generation_status("accepted") / nrow(generation_cases))
 ```
 
-Due to compute limitations, I processed `r generation_n(nrow(generation_inputs))` remark–passage inputs randomly selected from a pool of `r generation_n(data_count("Remark usefulness", "Useful"))` remarks flagged as useful. Within each batch, I grouped remarks that matched the same passage, leaving `r generation_n(nrow(generation_cases))` cases for generation and verification. Following Dai et al. (2022), I used anonymized examples adapted from FinRank to guide Nemotron Nano 9B (MLX Community, n.d.-a) in generating a summary and then a question. The examples used fictional company names and rephrased text. The [appendix](#sec-question-examples) lists the question examples.
+Due to compute limitations, I processed `r generation_n(nrow(generation_inputs))` remark–passage inputs randomly selected from a pool of `r generation_n(data_count("Remark usefulness", "Useful"))` remarks flagged as useful. Within each batch, I grouped remarks that matched the same passage, leaving `r generation_n(nrow(generation_cases))` cases for generation and verification. Following Dai et al. (2022), I used anonymized examples adapted from FinRank to guide Nemotron in generating a summary and then a question. The examples used fictional company names and rephrased text. The [appendix](#sec-question-examples) lists the question examples.
 
 ### Question acceptance
 
@@ -301,15 +297,15 @@ I retained all `r synthetic_questions` accepted question–passage pairs for syn
 
 I fine-tuned MPNet (all-mpnet-base-v2; Sentence Transformers) using low-rank adaptation (LoRA) on the synthetic question–passage pairs and issuer split described above. I prefixed positive and negative passages with the issuer, filing year, and form to align with the metadata-enriched baseline.
 
-For each synthetic question, I used pretrained MPNet to rank eligible passages by cosine similarity. I first took up to two passages from a different section with the same issuer, filing form, and fiscal period. I filled the remaining slots with passages from a different issuer that matched the filing form, fiscal period, and section. Three PACCAR pairs needed extra wrong-section passages to reach four distinct negatives. I treated these as assumed negatives because a selected passage could still contain relevant evidence.
+For each synthetic question, I used base MPNet to rank eligible passages by cosine similarity. I first took up to two passages from a different section with the same issuer, filing form, and fiscal period. I filled the remaining slots with passages from a different issuer that matched the filing form, fiscal period, and section. I treated these as assumed negatives because a selected passage could still contain relevant evidence.
 
 I trained MPNet for six epochs using paired InfoNCE, AdamW at a learning rate of $2\times10^{-5}$, and batches of two queries. For validation, each of the 112 questions was ranked against the same pool of 14,387 distinct filing passages from the 25 held-out issuers, with HyST off. I selected the checkpoint with the highest MRR over this full pool at epoch boundaries from epochs two through six. The selected checkpoint was step 675, with validation MRR of 0.4150. I used this same checkpoint with HyST off and on. The [appendix](#sec-training-details) gives the training parameters.
 
 # Experimental Setup
 
-I evaluated a 2 × 2 design on all 1,185 FinRank questions. I compared pretrained and general LoRA MPNet with HyST off and on, using metadata-enriched passages in every condition. With HyST on, I restricted the candidate pool using query-derived metadata. I also evaluated pretrained MPNet without enrichment, with HyST off and on, to measure the effect of enrichment. All scores use MPNet rankings without reranking.
+I evaluated a 2 × 2 design on all 1,185 FinRank questions. I compared base and LoRA-trained MPNet with HyST off and on, using metadata-enriched passages in every condition. With HyST on, I restricted the candidate pool using query-derived metadata. I also evaluated base MPNet without enrichment, with HyST off and on, to measure the effect of enrichment. All scores use MPNet rankings without reranking.
 
-I reported R@1, R@5, R@10, R@20, MRR, and nDCG@10. I averaged scores across questions and reported them on a 0–100 scale. The LoRA checkpoint was selected using the synthetic validation set, not FinRank scores.
+I reported R@1, R@5, R@10, R@20, MRR, and nDCG@10. I averaged scores across questions and reported them on a 0–100 scale. 
 
 # Results
 
@@ -359,9 +355,9 @@ cat("\\end{tabular}\n",
     "\\label{tab:retrieval-results}\n\\end{table*}\n", sep = "")
 ```
 
-Passage enrichment improved all six metrics for pretrained MPNet with HyST off and on. Without HyST, Recall\@10 rose from `r mpnet_score("Pretrained (no enrichment)", FALSE, "R@10")` to `r mpnet_score("Pretrained MPNet", FALSE, "R@10")`, a gain of 7.37 percentage points. With HyST, Recall\@10 rose from `r mpnet_score("Pretrained (no enrichment)", TRUE, "R@10")` to `r mpnet_score("Pretrained MPNet", TRUE, "R@10")`, a gain of 5.48 percentage points.
+Passage enrichment improved all six metrics for base MPNet with HyST off and on. Without HyST, Recall\@10 rose from `r mpnet_score("Pretrained (no enrichment)", FALSE, "R@10")` to `r mpnet_score("Pretrained MPNet", FALSE, "R@10")`, a gain of 7.37 percentage points. With HyST, Recall\@10 rose from `r mpnet_score("Pretrained (no enrichment)", TRUE, "R@10")` to `r mpnet_score("Pretrained MPNet", TRUE, "R@10")`, a gain of 5.48 percentage points.
 
-With enriched passages and HyST off, general LoRA improved all six metrics over pretrained MPNet (Table~\ref{tab:retrieval-results}). Recall\@10 rose from `r mpnet_score("Pretrained MPNet", FALSE, "R@10")` to `r mpnet_score("General LoRA", FALSE, "R@10")`, and Recall\@20 rose from `r mpnet_score("Pretrained MPNet", FALSE, "R@20")` to `r mpnet_score("General LoRA", FALSE, "R@20")`.
+With enriched passages and HyST off, general LoRA improved all six metrics over base MPNet (Table~\ref{tab:retrieval-results}). Recall\@10 rose from `r mpnet_score("Pretrained MPNet", FALSE, "R@10")` to `r mpnet_score("General LoRA", FALSE, "R@10")`, and Recall\@20 rose from `r mpnet_score("Pretrained MPNet", FALSE, "R@20")` to `r mpnet_score("General LoRA", FALSE, "R@20")`.
 
 With HyST, LoRA improved Recall\@1, Recall\@5, MRR, and nDCG\@10. Recall\@10 fell from `r mpnet_score("Pretrained MPNet", TRUE, "R@10")` to `r mpnet_score("General LoRA", TRUE, "R@10")`, and Recall\@20 fell from `r mpnet_score("Pretrained MPNet", TRUE, "R@20")` to `r mpnet_score("General LoRA", TRUE, "R@20")`.
 
@@ -405,8 +401,7 @@ for (metric in c("R@10", "MRR")) {
   cat("\\hline\n")
 }
 cat("\\end{tabular}\n",
-    "\\caption{Paired differences (first minus second) on enriched passages. Base is pretrained MPNet; LoRA adds training, HyST adds query filtering, and LoRA + HyST combines them. Mean differences are multiplied by 100; recall differences are percentage points. Significance uses the Bonferroni threshold of ",
-    sprintf("%.5f", paired_threshold), " for six comparisons separately within each metric; displayed p-values are unadjusted.}\n",
+    "\\caption{Paired differences (first minus second). Base denotes base MPNet; LoRA and HyST denote the respective adaptations. All conditions use enriched passages. Differences are multiplied by 100.}\n",
     "\\label{tab:paired-recall-tests}\n\\end{table}\n", sep = "")
 ```
 
@@ -422,7 +417,7 @@ Compute constraints limited the synthetic dataset used for LoRA training and val
 
 # Conclusion
 
-Pretrained MPNet with enrichment and HyST recovered the most supporting passages at ranks 10 and 20. Transcript-derived synthetic questions improved unfiltered retrieval, while their effect with HyST depended on the metric.
+Earnings-call-derived synthetic questions provided useful supervision for adapting MPNet to SEC filing retrieval. Both LoRA training and HyST significantly improved R@10 and MRR over enriched Base MPNet. Neither approach significantly outperformed the other, and combining them did not produce a statistically significant improvement over either approach alone. These results support both approaches for improving retrieval, but do not establish an advantage from combining them.
 
 \FloatBarrier
 
@@ -478,6 +473,8 @@ The question-generation prompt used four anonymized examples adapted from FinRan
 ### LoRA training settings
 
 I trained MPNet starting from MPNet (all-mpnet-base-v2). I used the frozen pairs, ranked negatives, issuer splits, and passage metadata prefixes described in Methods. I trained on Apple Silicon using MPS. LoRA adapters targeted the attention query and value projections with rank 8, alpha 16, and dropout 0.05. I froze the base weights.
+
+Three PACCAR pairs needed extra wrong-section passages to reach four distinct negatives.
 
 I used AdamW with a constant learning rate of $2\times10^{-5}$ for six epochs, seed 42, and gradient clipping at a norm of 1.0. MPNet used paired InfoNCE with a temperature of 0.05 and L2-normalized embeddings in batches of two queries. MPNet retained its pretrained maximum sequence length.
 
